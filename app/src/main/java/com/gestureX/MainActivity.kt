@@ -7,32 +7,16 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
-import androidx.compose.material3.Text
-import androidx.compose.material3.lightColorScheme
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -50,6 +34,28 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
+private val Ink = Color(0xFF10172B)
+private val Indigo = Color(0xFF5865F2)
+private val Canvas = Color(0xFFF4F6FC)
+private val Muted = Color(0xFF788198)
+
+private data class ActionOption(val id: String, val title: String, val detail: String, val icon: String)
+private val actionOptions = listOf(
+    ActionOption("open_camera", "Open camera", "Launch the default camera", "📷"),
+    ActionOption("open_settings", "Phone settings", "Open Android settings", "⚙️"),
+    ActionOption("open_calculator", "Calculator", "Open your calculator app", "🧮"),
+    ActionOption("go_back", "Go back", "Perform Android Back", "↩"),
+    ActionOption("go_home", "Go home", "Return to the home screen", "⌂"),
+    ActionOption("open_recents", "Recent apps", "Show recently used apps", "▣"),
+    ActionOption("notifications", "Notifications", "Open the notification shade", "🔔"),
+    ActionOption("quick_settings", "Quick settings", "Open Wi-Fi, Bluetooth and more", "☷"),
+    ActionOption("screenshot", "Take screenshot", "Capture the current screen", "▧"),
+    ActionOption("lock_screen", "Lock screen", "Lock the phone (Android 9+)", "🔒"),
+    ActionOption("volume_up", "Volume up", "Increase media volume", "＋"),
+    ActionOption("volume_down", "Volume down", "Decrease media volume", "－"),
+    ActionOption("none", "Do nothing", "Disable this gesture", "—")
+)
+
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -62,6 +68,8 @@ class GestureXViewModel(private val repository: SettingsRepository) : ViewModel(
     fun setEnabled(enabled: Boolean) = viewModelScope.launch { repository.setOverlayEnabled(enabled) }
     fun finishOnboarding() = viewModelScope.launch { repository.setOnboardingComplete(true) }
     fun setAction(gesture: String, action: String) = viewModelScope.launch { repository.setGestureAction(gesture, action) }
+    fun setPosition(value: String) = viewModelScope.launch { repository.setOverlayPosition(value) }
+    fun setSize(value: String) = viewModelScope.launch { repository.setOverlaySize(value) }
 }
 
 private class GestureXViewModelFactory(private val repository: SettingsRepository) : ViewModelProvider.Factory {
@@ -73,10 +81,9 @@ private class GestureXViewModelFactory(private val repository: SettingsRepositor
 private fun GestureXTheme(content: @Composable () -> Unit) {
     MaterialTheme(
         colorScheme = lightColorScheme(
-            primary = Color(0xFF4658D8),
-            secondary = Color(0xFF00A6A6),
-            background = Color(0xFFF5F6FA),
-            surface = Color.White
+            primary = Indigo, secondary = Color(0xFF16A6A0),
+            background = Canvas, surface = Color.White,
+            onBackground = Ink, onSurface = Ink
         ),
         content = content
     )
@@ -91,7 +98,6 @@ private fun GestureXNavigation() {
     })
     val settings by vm.settings.collectAsState()
     val start = if (settings.onboardingComplete) "home" else "welcome"
-
     NavHost(navController = nav, startDestination = start) {
         composable("welcome") {
             WelcomeScreen {
@@ -100,13 +106,10 @@ private fun GestureXNavigation() {
             }
         }
         composable("home") {
-            DashboardScreen(
-                settings = settings,
-                onToggle = vm::setEnabled,
-                onOpenPermissions = { context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) },
-                onMappings = { nav.navigate("mappings") },
-                onDiagnostics = { nav.navigate("diagnostics") }
-            )
+            DashboardScreen(settings, vm::setEnabled,
+                { context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) },
+                { nav.navigate("mappings") }, { nav.navigate("diagnostics") },
+                vm::setPosition, vm::setSize)
         }
         composable("mappings") { MappingScreen(settings, vm::setAction) { nav.popBackStack() } }
         composable("diagnostics") { DiagnosticsScreen(settings) { nav.popBackStack() } }
@@ -115,128 +118,178 @@ private fun GestureXNavigation() {
 
 @Composable
 private fun WelcomeScreen(onContinue: () -> Unit) {
-    Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-        Column(
-            modifier = Modifier.fillMaxSize().padding(24.dp),
-            verticalArrangement = Arrangement.Center
-        ) {
-            Text("GESTUREX", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.height(18.dp))
-            Text("Your screen.\nYour shortcuts.", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.height(12.dp))
-            Text("Turn a small camera-hole or edge zone into a personal gesture controller. Choose what each tap or hold should do.")
-            Spacer(Modifier.height(28.dp))
-            Card(shape = RoundedCornerShape(28.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFFE9ECFF))) {
-                Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("●", style = MaterialTheme.typography.displayLarge, color = MaterialTheme.colorScheme.primary)
-                    Text("Tap  ·  Double tap  ·  Hold  ·  Swipe", style = MaterialTheme.typography.bodyMedium)
+    Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Ink, Color(0xFF293A70)))).padding(26.dp)) {
+        Column(Modifier.align(Alignment.Center), verticalArrangement = Arrangement.spacedBy(18.dp)) {
+            Text("GESTUREX", color = Color(0xFFBFC8FF), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+            Text("Your camera.
+Your shortcuts.", color = Color.White, style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.ExtraBold)
+            Text("Turn the camera cutout area into a smart gesture controller. You decide what every tap, hold or swipe does.", color = Color(0xFFD9DDF0))
+            Surface(color = Color.White.copy(alpha = .10f), shape = RoundedCornerShape(24.dp)) {
+                Column(Modifier.fillMaxWidth().padding(22.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text("●", color = Color(0xFF9DAAFF), style = MaterialTheme.typography.displayLarge)
+                    Text("TAP  •  DOUBLE TAP  •  HOLD  •  SWIPE", color = Color.White, style = MaterialTheme.typography.labelMedium)
                 }
             }
-            Spacer(Modifier.height(28.dp))
-            Button(onClick = onContinue, modifier = Modifier.fillMaxWidth()) { Text("Get started") }
+            Button(onClick = onContinue, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) { Text("Let's get started") }
         }
     }
 }
 
 @Composable
 private fun DashboardScreen(
-    settings: GestureXSettings,
-    onToggle: (Boolean) -> Unit,
-    onOpenPermissions: () -> Unit,
-    onMappings: () -> Unit,
-    onDiagnostics: () -> Unit
+    settings: GestureXSettings, onToggle: (Boolean) -> Unit, onOpenPermissions: () -> Unit,
+    onMappings: () -> Unit, onDiagnostics: () -> Unit,
+    setPosition: (String) -> Unit, setSize: (String) -> Unit
 ) {
-    Column(
-        modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)
-            .verticalScroll(rememberScrollState()).padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
-        Text("GestureX", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-        Text("Gesture control, right at your camera cutout.", color = Color.Gray)
-        Card {
-            Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    var showPosition by remember { mutableStateOf(false) }
+    var showSize by remember { mutableStateOf(false) }
+    Column(Modifier.fillMaxSize().background(Canvas).verticalScroll(rememberScrollState()).padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("GestureX", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.ExtraBold, color = Ink)
+                Text("Smart shortcuts around your camera", color = Muted, style = MaterialTheme.typography.bodyMedium)
+            }
+            Surface(shape = CircleShape, color = Color(0xFFE7EAFE)) {
+                Text("GX", Modifier.padding(horizontal = 14.dp, vertical = 10.dp), color = Indigo, fontWeight = FontWeight.Bold)
+            }
+        }
+        Card(shape = RoundedCornerShape(26.dp), colors = CardDefaults.cardColors(containerColor = Ink)) {
+            Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text(if (settings.overlayEnabled) "Shortcut zone enabled" else "Shortcut zone disabled", fontWeight = FontWeight.SemiBold)
-                        Text(
-                            if (settings.overlayEnabled) "GestureX is ready in its small zone." else "Enable the service and then switch on the shortcut zone.",
-                            style = MaterialTheme.typography.bodySmall, color = Color.Gray
-                        )
+                        Text(if (settings.overlayEnabled) "Gesture zone is ON" else "Gesture zone is OFF", color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleLarge)
+                        Text(if (settings.overlayEnabled) "Your shortcuts are ready" else "Switch it on to start using gestures", color = Color(0xFFB8C1D9), style = MaterialTheme.typography.bodySmall)
                     }
                     Switch(checked = settings.overlayEnabled, onCheckedChange = onToggle)
                 }
-                Text("Android requires you to enable the Accessibility service yourself.", style = MaterialTheme.typography.bodySmall)
-                OutlinedButton(onClick = onOpenPermissions, modifier = Modifier.fillMaxWidth()) { Text("Open Accessibility settings") }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf("TAP", "2× TAP", "HOLD", "SWIPE").forEach {
+                        Surface(color = Color.White.copy(alpha = .12f), shape = RoundedCornerShape(10.dp)) {
+                            Text(it, Modifier.padding(horizontal = 10.dp, vertical = 8.dp), color = Color.White, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+                Button(onClick = onOpenPermissions, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF7886FF))) {
+                    Text("Accessibility permission settings")
+                }
+                Text("Android asks you to enable GestureX manually. This is required for system shortcuts.", color = Color(0xFFB8C1D9), style = MaterialTheme.typography.bodySmall)
             }
         }
-        Text("Quick actions", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-        ActionRow("Gesture assignments", "Choose what each gesture does", onMappings)
-        ActionRow("Diagnostics", "Check local settings and service status", onDiagnostics)
-        ActionRow("Privacy", "Settings stay on this device. No analytics or ads.", {})
-        Text("MVP build · Some system actions depend on Android version and device manufacturer.", style = MaterialTheme.typography.bodySmall, color = Color.Gray)
+        Text("PERSONALIZE", color = Muted, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+        ActionRow("Gesture actions", "Choose from 12 actions for each gesture", "✦", onMappings)
+        Text("CAMERA CUTOUT", color = Muted, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+        SettingRow("Position", when(settings.overlayPosition) { "right" -> "Right side"; "left" -> "Left side"; "center" -> "Center"; else -> "Auto detect camera" }, "⌖") { showPosition = true }
+        SettingRow("Gesture area size", settings.overlaySize.replaceFirstChar { it.uppercase() }, "▭") { showSize = true }
+        ActionRow("Device diagnostics", "View saved settings and detection mode", "ⓘ", onDiagnostics)
+        Text("Your preferences stay on this phone. Camera cutout detection depends on Android device support.", color = Muted, style = MaterialTheme.typography.bodySmall)
+    }
+    if (showPosition) ChoiceDialog("Camera position", listOf("auto" to "Auto detect", "right" to "Right side", "left" to "Left side", "center" to "Center"), settings.overlayPosition, { setPosition(it); showPosition = false }) { showPosition = false }
+    if (showSize) ChoiceDialog("Gesture area size", listOf("auto" to "Match camera cutout", "small" to "Small", "medium" to "Medium", "large" to "Large"), settings.overlaySize, { setSize(it); showSize = false }) { showSize = false }
+}
+
+@Composable
+private fun ActionRow(title: String, subtitle: String, icon: String, onClick: () -> Unit) {
+    Card(Modifier.fillMaxWidth().clickable(onClick = onClick), shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = Color.White)) {
+        Row(Modifier.padding(17.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            Surface(color = Color(0xFFEFF0FF), shape = RoundedCornerShape(14.dp)) { Text(icon, Modifier.padding(12.dp), color = Indigo) }
+            Column(Modifier.weight(1f)) {
+                Text(title, fontWeight = FontWeight.Bold)
+                Text(subtitle, color = Muted, style = MaterialTheme.typography.bodySmall)
+            }
+            Text("›", color = Muted, style = MaterialTheme.typography.headlineMedium)
+        }
     }
 }
 
 @Composable
-private fun ActionRow(title: String, subtitle: String, onClick: () -> Unit) {
-    Card(modifier = Modifier.fillMaxWidth().clickable(onClick = onClick)) {
-        Column(Modifier.padding(18.dp)) {
-            Text(title, fontWeight = FontWeight.SemiBold)
-            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = Color.Gray)
+private fun SettingRow(title: String, value: String, icon: String, onClick: () -> Unit) {
+    Card(Modifier.fillMaxWidth().clickable(onClick = onClick), shape = RoundedCornerShape(18.dp)) {
+        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(icon, color = Indigo, style = MaterialTheme.typography.titleLarge)
+            Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                Text(title, fontWeight = FontWeight.SemiBold)
+                Text(value, color = Muted, style = MaterialTheme.typography.bodySmall)
+            }
+            Text("›", color = Muted, style = MaterialTheme.typography.titleLarge)
         }
     }
+}
+
+@Composable
+private fun ChoiceDialog(title: String, options: List<Pair<String, String>>, selected: String, choose: (String) -> Unit, dismiss: () -> Unit) {
+    AlertDialog(onDismissRequest = dismiss, title = { Text(title, fontWeight = FontWeight.Bold) },
+        text = { Column { options.forEach { (id, label) ->
+            Row(Modifier.fillMaxWidth().clickable { choose(id) }.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                RadioButton(selected = selected == id, onClick = { choose(id) })
+                Text(label, Modifier.padding(start = 8.dp))
+            }
+        } } }, confirmButton = { TextButton(onClick = dismiss) { Text("Close") } })
 }
 
 @Composable
 private fun MappingScreen(settings: GestureXSettings, setAction: (String, String) -> Unit, onBack: () -> Unit) {
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
-    ) {
-        Text("Gesture assignments", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-        Text("Choose an action for each gesture. Changes are saved locally.")
-        MappingCard("Single tap", "single_tap", settings.singleTapAction, setAction)
-        MappingCard("Double tap", "double_tap", settings.doubleTapAction, setAction)
-        MappingCard("Long press", "long_press", settings.longPressAction, setAction)
-        Text("Swipe directions are detected, but swipe-to-action mapping is not part of this MVP yet.", style = MaterialTheme.typography.bodySmall, color = Color.Gray)
-        OutlinedButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text("Back") }
+    Column(Modifier.fillMaxSize().background(Canvas).verticalScroll(rememberScrollState()).padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Text("Gesture actions", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold)
+        Text("Tap any gesture to open its full action list. Your choice is saved automatically.", color = Muted)
+        MappingCard("Single tap", "single_tap", settings.singleTapAction, "One quick tap", setAction)
+        MappingCard("Double tap", "double_tap", settings.doubleTapAction, "Tap twice quickly", setAction)
+        MappingCard("Long press", "long_press", settings.longPressAction, "Touch and hold", setAction)
+        MappingCard("Swipe", "swipe", settings.swipeAction, "Swipe in any direction", setAction)
+        OutlinedButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text("Back to dashboard") }
     }
 }
 
 @Composable
-private fun MappingCard(title: String, key: String, selected: String, setAction: (String, String) -> Unit) {
-    val options = listOf(
-        "open_camera" to "Open camera",
-        "open_settings" to "Open settings",
-        "open_calculator" to "Open calculator",
-        "show_palette" to "Show action palette"
-    )
-    Card {
-        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(title, fontWeight = FontWeight.SemiBold)
-            options.forEach { (id, label) ->
-                Row(
-                    Modifier.fillMaxWidth().clickable { setAction(key, id) }.padding(vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(if (selected == id) "◉" else "○", color = MaterialTheme.colorScheme.primary)
-                    Text(label, Modifier.padding(start = 10.dp))
-                }
+private fun MappingCard(title: String, key: String, selected: String, hint: String, setAction: (String, String) -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    val selectedOption = actionOptions.firstOrNull { it.id == selected }
+    Card(Modifier.fillMaxWidth().clickable { expanded = true }, shape = RoundedCornerShape(20.dp)) {
+        Row(Modifier.padding(17.dp), verticalAlignment = Alignment.CenterVertically) {
+            Surface(color = Color(0xFFEFF0FF), shape = RoundedCornerShape(13.dp)) {
+                Text(when(key) { "single_tap" -> "●"; "double_tap" -> "●●"; "long_press" -> "◉"; else -> "↗" },
+                    Modifier.padding(13.dp), color = Indigo)
             }
+            Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                Text(title, fontWeight = FontWeight.Bold)
+                Text(hint, color = Muted, style = MaterialTheme.typography.bodySmall)
+                Text("Set: ${selectedOption?.icon ?: "—"} ${selectedOption?.title ?: "Unknown"}", color = Indigo, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+            }
+            Text("›", color = Muted, style = MaterialTheme.typography.headlineMedium)
         }
     }
+    if (expanded) AlertDialog(onDismissRequest = { expanded = false },
+        title = { Text("Choose for $title", fontWeight = FontWeight.Bold) },
+        text = { Column(Modifier.heightIn(max = 440.dp).verticalScroll(rememberScrollState())) {
+            actionOptions.forEach { option ->
+                Row(Modifier.fillMaxWidth().clickable { setAction(key, option.id); expanded = false }.padding(vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Text(option.icon, style = MaterialTheme.typography.titleLarge)
+                    Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                        Text(option.title, fontWeight = FontWeight.SemiBold)
+                        Text(option.detail, color = Muted, style = MaterialTheme.typography.bodySmall)
+                    }
+                    RadioButton(selected = selected == option.id, onClick = { setAction(key, option.id); expanded = false })
+                }
+            }
+        } }, confirmButton = { TextButton(onClick = { expanded = false }) { Text("Done") } })
 }
 
 @Composable
 private fun DiagnosticsScreen(settings: GestureXSettings, onBack: () -> Unit) {
-    Column(Modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Text("Diagnostics", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-        Text("Overlay preference: " + if (settings.overlayEnabled) "On" else "Off")
-        Text("Onboarding complete: " + settings.onboardingComplete)
-        Text("Current tap action: " + settings.singleTapAction)
-        Text("Current double-tap action: " + settings.doubleTapAction)
-        Text("Current long-press action: " + settings.longPressAction)
-        Text("This MVP does not collect screen contents, contacts, audio, or video.")
+    Column(Modifier.fillMaxSize().background(Canvas).padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Text("Device diagnostics", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold)
+        Text("Gesture zone: ${if (settings.overlayEnabled) "Enabled" else "Disabled"}")
+        Text("Camera position preference: ${settings.overlayPosition}")
+        Text("Gesture area size: ${settings.overlaySize}")
+        Text("Single tap: ${settings.singleTapAction}")
+        Text("Double tap: ${settings.doubleTapAction}")
+        Text("Long press: ${settings.longPressAction}")
+        Text("Swipe: ${settings.swipeAction}")
+        Text("Auto detection uses Android display cutout data when the device exposes it. If no cutout data is available, GestureX uses your selected fallback position.")
         OutlinedButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text("Back") }
     }
 }
