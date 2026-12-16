@@ -131,8 +131,14 @@ class GestureXAccessibilityService : AccessibilityService() {
     }
 
     private fun addGestureStrip(left: Int, top: Int, right: Int, bottom: Int, density: Float) {
-        val width = right - left
-        val height = bottom - top
+        val screenWidth = resources.displayMetrics.widthPixels
+        val screenHeight = resources.displayMetrics.heightPixels
+        val safeLeft = left.coerceIn(0, screenWidth)
+        val safeTop = top.coerceIn(0, screenHeight)
+        val safeRight = right.coerceIn(0, screenWidth)
+        val safeBottom = bottom.coerceIn(0, screenHeight)
+        val width = safeRight - safeLeft
+        val height = safeBottom - safeTop
         if (width <= 0 || height <= 0) return
         val strip = View(this).apply {
             // Transparent touch-only strip. It is outside the cutout, never on top of the lens.
@@ -170,8 +176,8 @@ class GestureXAccessibilityService : AccessibilityService() {
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.TOP or Gravity.LEFT
-            x = left
-            y = top
+            x = safeLeft
+            y = safeTop
             windowAnimations = 0
         }
         try {
