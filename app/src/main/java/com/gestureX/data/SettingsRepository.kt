@@ -15,7 +15,7 @@ data class GestureXSettings(
     val onboardingComplete: Boolean = false,
     val singleTapAction: String = "open_camera",
     val doubleTapAction: String = "open_settings",
-    val longPressAction: String = "show_palette",
+    val longPressAction: String = "open_settings",
     val swipeAction: String = "quick_settings",
     val overlayPosition: String = "auto",
     val overlaySize: String = "auto"
@@ -38,7 +38,7 @@ class SettingsRepository(private val context: Context) {
             onboardingComplete = p[Keys.onboardingComplete] ?: false,
             singleTapAction = p[Keys.singleTapAction] ?: "open_camera",
             doubleTapAction = p[Keys.doubleTapAction] ?: "open_settings",
-            longPressAction = p[Keys.longPressAction] ?: "show_palette",
+            longPressAction = p[Keys.longPressAction] ?: "open_settings",
             swipeAction = p[Keys.swipeAction] ?: "quick_settings",
             overlayPosition = p[Keys.overlayPosition] ?: "auto",
             overlaySize = p[Keys.overlaySize] ?: "auto"
