@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">GestureX</string>
+    <string name="accessibility_service_description">Displays a small GestureX shortcut zone and detects gestures inside that zone. GestureX does not read screen content or transmit accessibility data.</string>
+</resources>
