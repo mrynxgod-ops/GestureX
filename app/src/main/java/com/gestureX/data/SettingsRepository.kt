@@ -15,7 +15,10 @@ data class GestureXSettings(
     val onboardingComplete: Boolean = false,
     val singleTapAction: String = "open_camera",
     val doubleTapAction: String = "open_settings",
-    val longPressAction: String = "show_palette"
+    val longPressAction: String = "show_palette",
+    val swipeAction: String = "quick_settings",
+    val overlayPosition: String = "auto",
+    val overlaySize: String = "auto"
 )
 
 class SettingsRepository(private val context: Context) {
@@ -25,6 +28,9 @@ class SettingsRepository(private val context: Context) {
         val singleTapAction = stringPreferencesKey("single_tap_action")
         val doubleTapAction = stringPreferencesKey("double_tap_action")
         val longPressAction = stringPreferencesKey("long_press_action")
+        val swipeAction = stringPreferencesKey("swipe_action")
+        val overlayPosition = stringPreferencesKey("overlay_position")
+        val overlaySize = stringPreferencesKey("overlay_size")
     }
     val settings: Flow<GestureXSettings> = context.settingsStore.data.map { p ->
         GestureXSettings(
@@ -32,22 +38,24 @@ class SettingsRepository(private val context: Context) {
             onboardingComplete = p[Keys.onboardingComplete] ?: false,
             singleTapAction = p[Keys.singleTapAction] ?: "open_camera",
             doubleTapAction = p[Keys.doubleTapAction] ?: "open_settings",
-            longPressAction = p[Keys.longPressAction] ?: "show_palette"
+            longPressAction = p[Keys.longPressAction] ?: "show_palette",
+            swipeAction = p[Keys.swipeAction] ?: "quick_settings",
+            overlayPosition = p[Keys.overlayPosition] ?: "auto",
+            overlaySize = p[Keys.overlaySize] ?: "auto"
         )
     }
-    suspend fun setOverlayEnabled(enabled: Boolean) {
-        context.settingsStore.edit { it[Keys.overlayEnabled] = enabled }
-    }
-    suspend fun setOnboardingComplete(complete: Boolean) {
-        context.settingsStore.edit { it[Keys.onboardingComplete] = complete }
-    }
+    suspend fun setOverlayEnabled(enabled: Boolean) { context.settingsStore.edit { it[Keys.overlayEnabled] = enabled } }
+    suspend fun setOnboardingComplete(complete: Boolean) { context.settingsStore.edit { it[Keys.onboardingComplete] = complete } }
     suspend fun setGestureAction(gesture: String, actionId: String) {
         val key = when (gesture) {
             "single_tap" -> Keys.singleTapAction
             "double_tap" -> Keys.doubleTapAction
             "long_press" -> Keys.longPressAction
+            "swipe" -> Keys.swipeAction
             else -> return
         }
         context.settingsStore.edit { it[key] = actionId }
     }
+    suspend fun setOverlayPosition(value: String) { context.settingsStore.edit { it[Keys.overlayPosition] = value } }
+    suspend fun setOverlaySize(value: String) { context.settingsStore.edit { it[Keys.overlaySize] = value } }
 }
