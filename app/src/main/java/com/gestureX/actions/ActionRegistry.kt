@@ -86,7 +86,7 @@ class ActionRegistry {
                         "open_phone" -> Intent(Intent.ACTION_DIAL)
                         "open_messages" -> Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:"))
                         "open_calendar" -> Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_CALENDAR)
-                        "open_alarm" -> Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_ALARM)
+                        "open_alarm" -> Intent(Intent.ACTION_MAIN).addCategory("android.intent.category.APP_ALARM")
                         else -> return ActionResult.Unsupported("This action is not available.")
                     }
                     intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
