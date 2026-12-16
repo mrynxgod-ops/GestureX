@@ -121,8 +121,7 @@ private fun WelcomeScreen(onContinue: () -> Unit) {
     Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Ink, Color(0xFF293A70)))).padding(26.dp)) {
         Column(Modifier.align(Alignment.Center), verticalArrangement = Arrangement.spacedBy(18.dp)) {
             Text("GESTUREX", color = Color(0xFFBFC8FF), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
-            Text("Your camera.
-Your shortcuts.", color = Color.White, style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.ExtraBold)
+            Text("Your camera.\nYour shortcuts.", color = Color.White, style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.ExtraBold)
             Text("Turn the camera cutout area into a smart gesture controller. You decide what every tap, hold or swipe does.", color = Color(0xFFD9DDF0))
             Surface(color = Color.White.copy(alpha = .10f), shape = RoundedCornerShape(24.dp)) {
                 Column(Modifier.fillMaxWidth().padding(22.dp), horizontalAlignment = Alignment.CenterHorizontally) {
