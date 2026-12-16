@@ -4,7 +4,7 @@ plugins {
 }
 android {
     namespace = "com.gestureX"
-    compileSdk = 36
+    compileSdk = 37
     defaultConfig {
         applicationId = "com.gestureX"
         minSdk = 26
