@@ -86,15 +86,44 @@ class GestureXAccessibilityService : AccessibilityService() {
         val innerTop = target.top.coerceAtLeast(0)
         val innerBottom = target.bottom.coerceAtLeast(innerTop + 1)
 
-        // Top/bottom strips span the cutout; left/right strips sit outside its edges.
-        addGestureStrip(outerLeft, (target.top - gap - thickness).coerceAtLeast(0),
-            outerRight, (target.top - gap).coerceAtLeast(0), density)
-        addGestureStrip(outerLeft, target.bottom + gap,
-            outerRight, target.bottom + gap + thickness, density)
-        addGestureStrip((target.left - gap - thickness).coerceAtLeast(0), innerTop,
-            (target.left - gap).coerceAtLeast(0), innerBottom, density)
-        addGestureStrip(target.right + gap, innerTop,
-            (target.right + gap + thickness).coerceAtMost(screenWidth), innerBottom, density)
+        val aspect = target.width().toFloat() / target.height().coerceAtLeast(1)
+        if (aspect in 0.78f..1.28f) {
+            // Round punch-hole: eight short touch pads form a circular/octagonal halo.
+            // Every pad's inner edge remains outside the reported camera bounds.
+            val cx = target.centerX()
+            val cy = target.centerY()
+            val pad = (thickness * 0.72f).toInt().coerceAtLeast(1)
+            val horizontalSpan = (target.width() * 0.72f).toInt().coerceAtLeast(pad)
+            val verticalSpan = (target.height() * 0.72f).toInt().coerceAtLeast(pad)
+            addGestureStrip(cx - horizontalSpan / 2, target.top - gap - thickness,
+                cx + horizontalSpan / 2, target.top - gap, density)
+            addGestureStrip(cx - horizontalSpan / 2, target.bottom + gap,
+                cx + horizontalSpan / 2, target.bottom + gap + thickness, density)
+            addGestureStrip(target.left - gap - thickness, cy - verticalSpan / 2,
+                target.left - gap, cy + verticalSpan / 2, density)
+            addGestureStrip(target.right + gap, cy - verticalSpan / 2,
+                target.right + gap + thickness, cy + verticalSpan / 2, density)
+
+            val diagonalRadius = (max(target.width(), target.height()) / 2f) + gap + thickness / 2f
+            val diagonalOffset = (diagonalRadius * 0.7071f).toInt()
+            listOf(-1, 1).forEach { sx ->
+                listOf(-1, 1).forEach { sy ->
+                    val x = cx + sx * diagonalOffset
+                    val y = cy + sy * diagonalOffset
+                    addGestureStrip(x - pad / 2, y - pad / 2, x + pad / 2, y + pad / 2, density)
+                }
+            }
+        } else {
+            // Teardrop/pill notch: follow its rectangular outline with four safe outer strips.
+            addGestureStrip(outerLeft, (target.top - gap - thickness).coerceAtLeast(0),
+                outerRight, (target.top - gap).coerceAtLeast(0), density)
+            addGestureStrip(outerLeft, target.bottom + gap,
+                outerRight, target.bottom + gap + thickness, density)
+            addGestureStrip((target.left - gap - thickness).coerceAtLeast(0), innerTop,
+                (target.left - gap).coerceAtLeast(0), innerBottom, density)
+            addGestureStrip(target.right + gap, innerTop,
+                (target.right + gap + thickness).coerceAtMost(screenWidth), innerBottom, density)
+        }
 
         if (overlayViews.isEmpty()) {
             Toast.makeText(this, "GestureX could not place the camera touch zone.", Toast.LENGTH_SHORT).show()
