@@ -40,19 +40,27 @@ private val Canvas = Color(0xFFF4F6FC)
 private val Muted = Color(0xFF788198)
 
 private data class ActionOption(val id: String, val title: String, val detail: String, val icon: String)
+private data class LaunchableApp(val label: String, val packageName: String)
 private val actionOptions = listOf(
+    ActionOption("launch_app", "Choose an app", "Pick an installed app to launch", "📲"),
     ActionOption("open_camera", "Open camera", "Launch the default camera", "📷"),
     ActionOption("open_settings", "Phone settings", "Open Android settings", "⚙️"),
     ActionOption("open_calculator", "Calculator", "Open your calculator app", "🧮"),
+    ActionOption("open_browser", "Open browser", "Launch your default browser", "🌐"),
+    ActionOption("open_phone", "Phone dialer", "Open the dial pad", "☎️"),
+    ActionOption("open_messages", "Messages", "Open your messaging app", "✉️"),
+    ActionOption("open_calendar", "Calendar", "Open your calendar", "📅"),
+    ActionOption("open_alarm", "Alarm / Clock", "Open clock and alarms", "⏰"),
     ActionOption("go_back", "Go back", "Perform Android Back", "↩"),
     ActionOption("go_home", "Go home", "Return to the home screen", "⌂"),
     ActionOption("open_recents", "Recent apps", "Show recently used apps", "▣"),
     ActionOption("notifications", "Notifications", "Open the notification shade", "🔔"),
     ActionOption("quick_settings", "Quick settings", "Open Wi-Fi, Bluetooth and more", "☷"),
     ActionOption("screenshot", "Take screenshot", "Capture the current screen", "▧"),
-    ActionOption("lock_screen", "Lock screen", "Lock the phone (Android 9+)", "🔒"),
+    ActionOption("lock_screen", "Lock screen", "Lock the phone", "🔒"),
     ActionOption("volume_up", "Volume up", "Increase media volume", "＋"),
     ActionOption("volume_down", "Volume down", "Decrease media volume", "－"),
+    ActionOption("media_play_pause", "Play / pause media", "Toggle music or video", "⏯"),
     ActionOption("none", "Do nothing", "Disable this gesture", "—")
 )
 
@@ -118,7 +126,7 @@ private fun GestureXNavigation() {
 
 @Composable
 private fun WelcomeScreen(onContinue: () -> Unit) {
-    Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Ink, Color(0xFF293A70)))).padding(26.dp)) {
+    Box(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().background(Brush.linearGradient(listOf(Ink, Color(0xFF293A70)))).padding(26.dp)) {
         Column(Modifier.align(Alignment.Center), verticalArrangement = Arrangement.spacedBy(18.dp)) {
             Text("GESTUREX", color = Color(0xFFBFC8FF), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
             Text("Your camera.\nYour shortcuts.", color = Color.White, style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.ExtraBold)
@@ -129,7 +137,7 @@ private fun WelcomeScreen(onContinue: () -> Unit) {
                     Text("TAP  •  DOUBLE TAP  •  HOLD  •  SWIPE", color = Color.White, style = MaterialTheme.typography.labelMedium)
                 }
             }
-            Button(onClick = onContinue, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) { Text("Let's get started") }
+            Button(onClick = onContinue, modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp), shape = RoundedCornerShape(16.dp)) { Text("Let's get started") }
         }
     }
 }
@@ -142,7 +150,7 @@ private fun DashboardScreen(
 ) {
     var showPosition by remember { mutableStateOf(false) }
     var showSize by remember { mutableStateOf(false) }
-    Column(Modifier.fillMaxSize().background(Canvas).verticalScroll(rememberScrollState()).padding(20.dp),
+    Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().background(Canvas).verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
@@ -177,15 +185,15 @@ private fun DashboardScreen(
             }
         }
         Text("PERSONALIZE", color = Muted, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
-        ActionRow("Gesture actions", "Choose from 12 actions for each gesture", "✦", onMappings)
+        ActionRow("Gesture actions", "Choose from 19 actions or launch any installed app", "✦", onMappings)
         Text("CAMERA CUTOUT", color = Muted, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
         SettingRow("Position", when(settings.overlayPosition) { "right" -> "Right side"; "left" -> "Left side"; "center" -> "Center"; else -> "Auto detect camera" }, "⌖") { showPosition = true }
-        SettingRow("Gesture area size", settings.overlaySize.replaceFirstChar { it.uppercase() }, "▭") { showSize = true }
+        SettingRow("Touch-zone thickness", settings.overlaySize.replaceFirstChar { it.uppercase() }, "▭") { showSize = true }
         ActionRow("Device diagnostics", "View saved settings and detection mode", "ⓘ", onDiagnostics)
         Text("Your preferences stay on this phone. Camera cutout detection depends on Android device support.", color = Muted, style = MaterialTheme.typography.bodySmall)
     }
     if (showPosition) ChoiceDialog("Camera position", listOf("auto" to "Auto detect", "right" to "Right side", "left" to "Left side", "center" to "Center"), settings.overlayPosition, { setPosition(it); showPosition = false }) { showPosition = false }
-    if (showSize) ChoiceDialog("Gesture area size", listOf("auto" to "Match camera cutout", "small" to "Small", "medium" to "Medium", "large" to "Large"), settings.overlaySize, { setSize(it); showSize = false }) { showSize = false }
+    if (showSize) ChoiceDialog("Gesture area size", listOf("auto" to "Balanced", "small" to "Slim", "medium" to "Balanced", "large" to "Wide"), settings.overlaySize, { setSize(it); showSize = false }) { showSize = false }
 }
 
 @Composable
@@ -238,48 +246,156 @@ private fun MappingScreen(settings: GestureXSettings, setAction: (String, String
         MappingCard("Double tap", "double_tap", settings.doubleTapAction, "Tap twice quickly", setAction)
         MappingCard("Long press", "long_press", settings.longPressAction, "Touch and hold", setAction)
         MappingCard("Swipe", "swipe", settings.swipeAction, "Swipe in any direction", setAction)
-        OutlinedButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text("Back to dashboard") }
+        OutlinedButton(onClick = onBack, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text("Back to dashboard") }
     }
 }
 
 @Composable
 private fun MappingCard(title: String, key: String, selected: String, hint: String, setAction: (String, String) -> Unit) {
+    val context = LocalContext.current
     var expanded by remember { mutableStateOf(false) }
-    val selectedOption = actionOptions.firstOrNull { it.id == selected }
-    Card(Modifier.fillMaxWidth().clickable { expanded = true }, shape = RoundedCornerShape(20.dp)) {
-        Row(Modifier.padding(17.dp), verticalAlignment = Alignment.CenterVertically) {
-            Surface(color = Color(0xFFEFF0FF), shape = RoundedCornerShape(13.dp)) {
-                Text(when(key) { "single_tap" -> "●"; "double_tap" -> "●●"; "long_press" -> "◉"; else -> "↗" },
-                    Modifier.padding(13.dp), color = Indigo)
+    var showApps by remember { mutableStateOf(false) }
+    var appSearch by remember { mutableStateOf("") }
+    val installedApps = remember(context) {
+        val launcherIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        context.packageManager.queryIntentActivities(launcherIntent, 0)
+            .distinctBy { it.activityInfo.packageName }
+            .map {
+                LaunchableApp(
+                    it.loadLabel(context.packageManager).toString(),
+                    it.activityInfo.packageName
+                )
             }
-            Column(Modifier.weight(1f).padding(start = 12.dp)) {
+            .sortedBy { it.label.lowercase() }
+    }
+    val selectedApp = if (selected.startsWith("launch_app:")) {
+        val packageName = selected.removePrefix("launch_app:")
+        installedApps.firstOrNull { it.packageName == packageName }?.label ?: packageName
+    } else null
+    val selectedOption = actionOptions.firstOrNull { it.id == selected }
+    Card(
+        Modifier.fillMaxWidth().heightIn(min = 78.dp).clickable { expanded = true },
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = Color.White)
+    ) {
+        Row(
+            Modifier.fillMaxWidth().padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Surface(color = Color(0xFFEFF0FF), shape = RoundedCornerShape(14.dp)) {
+                Text(
+                    when (key) { "single_tap" -> "●"; "double_tap" -> "●●"; "long_press" -> "◉"; else -> "↗" },
+                    Modifier.padding(13.dp), color = Indigo
+                )
+            }
+            Column(Modifier.weight(1f)) {
                 Text(title, fontWeight = FontWeight.Bold)
                 Text(hint, color = Muted, style = MaterialTheme.typography.bodySmall)
-                Text("Set: ${selectedOption?.icon ?: "—"} ${selectedOption?.title ?: "Unknown"}", color = Indigo, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+                Text(
+                    "Set: ${selectedApp ?: (selectedOption?.icon.orEmpty() + " " + (selectedOption?.title ?: "Choose action"))}",
+                    color = Indigo, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold
+                )
             }
             Text("›", color = Muted, style = MaterialTheme.typography.headlineMedium)
         }
     }
-    if (expanded) AlertDialog(onDismissRequest = { expanded = false },
+    if (expanded) AlertDialog(
+        onDismissRequest = { expanded = false },
         title = { Text("Choose for $title", fontWeight = FontWeight.Bold) },
-        text = { Column(Modifier.heightIn(max = 440.dp).verticalScroll(rememberScrollState())) {
-            actionOptions.forEach { option ->
-                Row(Modifier.fillMaxWidth().clickable { setAction(key, option.id); expanded = false }.padding(vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically) {
-                    Text(option.icon, style = MaterialTheme.typography.titleLarge)
-                    Column(Modifier.weight(1f).padding(start = 12.dp)) {
-                        Text(option.title, fontWeight = FontWeight.SemiBold)
-                        Text(option.detail, color = Muted, style = MaterialTheme.typography.bodySmall)
+        text = {
+            Column(Modifier.heightIn(max = 480.dp).verticalScroll(rememberScrollState())) {
+                actionOptions.forEach { option ->
+                    Row(
+                        Modifier.fillMaxWidth().heightIn(min = 58.dp)
+                            .clickable {
+                                if (option.id == "launch_app") {
+                                    expanded = false
+                                    showApps = true
+                                } else {
+                                    setAction(key, option.id)
+                                    expanded = false
+                                }
+                            }.padding(vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(option.icon, style = MaterialTheme.typography.titleLarge)
+                        Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                            Text(option.title, fontWeight = FontWeight.SemiBold)
+                            Text(option.detail, color = Muted, style = MaterialTheme.typography.bodySmall)
+                        }
+                        RadioButton(
+                            selected = selected == option.id,
+                            onClick = {
+                                if (option.id == "launch_app") {
+                                    expanded = false
+                                    showApps = true
+                                } else {
+                                    setAction(key, option.id)
+                                    expanded = false
+                                }
+                            }
+                        )
                     }
-                    RadioButton(selected = selected == option.id, onClick = { setAction(key, option.id); expanded = false })
                 }
             }
-        } }, confirmButton = { TextButton(onClick = { expanded = false }) { Text("Done") } })
+        },
+        confirmButton = { TextButton(onClick = { expanded = false }) { Text("Close") } }
+    )
+    if (showApps) {
+        val filteredApps = installedApps.filter {
+            it.label.contains(appSearch, ignoreCase = true) ||
+                it.packageName.contains(appSearch, ignoreCase = true)
+        }
+        AlertDialog(
+            onDismissRequest = { showApps = false; appSearch = "" },
+            title = { Text("Choose an installed app", fontWeight = FontWeight.Bold) },
+            text = {
+                Column {
+                    OutlinedTextField(
+                        value = appSearch,
+                        onValueChange = { appSearch = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        label = { Text("Search apps") }
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    if (filteredApps.isEmpty()) {
+                        Text("No matching apps found.", color = Muted, modifier = Modifier.padding(12.dp))
+                    } else {
+                        Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
+                            filteredApps.forEach { app ->
+                                Row(
+                                    Modifier.fillMaxWidth().heightIn(min = 56.dp)
+                                        .clickable {
+                                            setAction(key, "launch_app:${app.packageName}")
+                                            showApps = false
+                                            appSearch = ""
+                                        }.padding(vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text(app.label, fontWeight = FontWeight.SemiBold)
+                                        Text(app.packageName, color = Muted, style = MaterialTheme.typography.labelSmall)
+                                    }
+                                    Text("›", color = Indigo, style = MaterialTheme.typography.titleLarge)
+                                }
+                                HorizontalDivider(color = Color(0xFFEDEFF5))
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showApps = false; appSearch = "" }) { Text("Cancel") }
+            }
+        )
+    }
 }
 
 @Composable
 private fun DiagnosticsScreen(settings: GestureXSettings, onBack: () -> Unit) {
-    Column(Modifier.fillMaxSize().background(Canvas).padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().background(Canvas).padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Text("Device diagnostics", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold)
         Text("Gesture zone: ${if (settings.overlayEnabled) "Enabled" else "Disabled"}")
         Text("Camera position preference: ${settings.overlayPosition}")
