@@ -4,14 +4,12 @@ import android.accessibilityservice.AccessibilityService
 import android.graphics.PixelFormat
 import android.graphics.Rect
 import android.os.Build
-import android.view.Display
 import android.view.GestureDetector
 import android.view.Gravity
 import android.view.MotionEvent
-import android.view.ViewConfiguration
+import android.view.View
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
-import android.widget.TextView
 import android.widget.Toast
 import com.gestureX.actions.ActionRegistry
 import com.gestureX.actions.ActionResult
@@ -25,13 +23,16 @@ import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.max
 
+/**
+ * Creates four small touch strips around (never over) the Android-reported camera cutout.
+ * The middle of the ring is deliberately left uncovered so the camera and its pixels remain clear.
+ */
 class GestureXAccessibilityService : AccessibilityService() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private lateinit var settings: SettingsRepository
     private lateinit var windowManager: WindowManager
-    private var overlayView: TextView? = null
+    private val overlayViews = mutableListOf<View>()
     private val actions = ActionRegistry()
-    private var lastTriggerAt = 0L
 
     override fun onServiceConnected() {
         super.onServiceConnected()
@@ -39,7 +40,8 @@ class GestureXAccessibilityService : AccessibilityService() {
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
         scope.launch {
             settings.settings.collect { state ->
-                if (state.overlayEnabled) attachOverlay(state.overlayPosition, state.overlaySize) else removeOverlay()
+                if (state.overlayEnabled) attachOverlay(state.overlayPosition, state.overlaySize)
+                else removeOverlay()
             }
         }
     }
@@ -47,82 +49,123 @@ class GestureXAccessibilityService : AccessibilityService() {
     private fun attachOverlay(position: String, size: String) {
         removeOverlay()
         val density = resources.displayMetrics.density
-        val cutout = findTopCutout()
-        val autoCenterX = cutout?.centerX() ?: (resources.displayMetrics.widthPixels - (18 * density).toInt())
-        val autoCenterY = cutout?.centerY() ?: (28 * density).toInt()
-        val widthDp = when (size) {
-            "small" -> 76
-            "medium" -> 104
-            "large" -> 136
-            else -> if (cutout != null) max(76, (cutout.width() / density).toInt() + 28) else 104
+        val screenWidth = if (Build.VERSION.SDK_INT >= 30) {
+            windowManager.currentWindowMetrics.bounds.width()
+        } else resources.displayMetrics.widthPixels
+        val reportedCutout = findTopCutout()
+        val base = reportedCutout ?: run {
+            val diameter = (44 * density).toInt()
+            val centerX = screenWidth - (34 * density).toInt()
+            Rect(centerX - diameter / 2, (8 * density).toInt(), centerX + diameter / 2, (8 * density).toInt() + diameter)
         }
-        val heightDp = when (size) {
-            "small" -> 38
-            "medium" -> 48
-            "large" -> 58
-            else -> if (cutout != null) max(38, (cutout.height() / density).toInt() + 24) else 48
-        }
-        val width = (widthDp * density).toInt()
-        val height = (heightDp * density).toInt()
-        val screenWidth = resources.displayMetrics.widthPixels
-        val centerX = when (position) {
-            "right" -> screenWidth - width / 2 - (12 * density).toInt()
-            "left" -> width / 2 + (12 * density).toInt()
-            "center" -> screenWidth / 2
-            else -> autoCenterX
-        }.coerceIn(width / 2, screenWidth - width / 2)
-        val centerY = if (position == "auto" && cutout != null) autoCenterY else (28 * density).toInt()
 
-        val chip = TextView(this).apply {
-            text = " "
-            contentDescription = "GestureX camera gesture zone"
-            alpha = 0.025f
-            setBackgroundColor(android.graphics.Color.WHITE)
+        // Manual positioning only moves the camera-shaped guide; Auto uses the real cutout coordinates.
+        val targetCenterX = when (position) {
+            "right" -> screenWidth - (34 * density).toInt()
+            "left" -> (34 * density).toInt()
+            "center" -> screenWidth / 2
+            else -> base.centerX()
+        }
+        val targetTop = if (position == "auto" && reportedCutout != null) base.top else (8 * density).toInt()
+        val target = Rect(base).apply {
+            val dx = targetCenterX - centerX()
+            val dy = targetTop - top
+            offset(dx, dy)
+        }
+
+        // Size controls only the safe touch-ring thickness, not the camera-shaped opening.
+        val ringDp = when (size) {
+            "small" -> 16
+            "large" -> 28
+            else -> 22
+        }
+        val gap = (5 * density).toInt()       // clear gap between camera cutout and touch strip
+        val thickness = (ringDp * density).toInt()
+        val outerLeft = (target.left - gap - thickness).coerceAtLeast(0)
+        val outerRight = (target.right + gap + thickness).coerceAtMost(screenWidth)
+        val innerTop = target.top.coerceAtLeast(0)
+        val innerBottom = target.bottom.coerceAtLeast(innerTop + 1)
+
+        // Top/bottom strips span the cutout; left/right strips sit outside its edges.
+        addGestureStrip(outerLeft, (target.top - gap - thickness).coerceAtLeast(0),
+            outerRight, (target.top - gap).coerceAtLeast(0), density)
+        addGestureStrip(outerLeft, target.bottom + gap,
+            outerRight, target.bottom + gap + thickness, density)
+        addGestureStrip((target.left - gap - thickness).coerceAtLeast(0), innerTop,
+            (target.left - gap).coerceAtLeast(0), innerBottom, density)
+        addGestureStrip(target.right + gap, innerTop,
+            (target.right + gap + thickness).coerceAtMost(screenWidth), innerBottom, density)
+
+        if (overlayViews.isEmpty()) {
+            Toast.makeText(this, "GestureX could not place the camera touch zone.", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun addGestureStrip(left: Int, top: Int, right: Int, bottom: Int, density: Float) {
+        val width = right - left
+        val height = bottom - top
+        if (width <= 0 || height <= 0) return
+        val strip = View(this).apply {
+            // Transparent touch-only strip. It is outside the cutout, never on top of the lens.
+            setBackgroundColor(android.graphics.Color.TRANSPARENT)
+            contentDescription = "GestureX touch strip around camera"
             isClickable = true
-            isFocusable = false
         }
         val detector = GestureDetector(this, object : GestureDetector.SimpleOnGestureListener() {
             override fun onDown(e: MotionEvent) = true
-            override fun onSingleTapConfirmed(e: MotionEvent): Boolean { dispatchConfigured("single_tap"); return true }
-            override fun onDoubleTap(e: MotionEvent): Boolean { dispatchConfigured("double_tap"); return true }
-            override fun onLongPress(e: MotionEvent) { dispatchConfigured("long_press") }
+            override fun onSingleTapConfirmed(e: MotionEvent): Boolean {
+                dispatchConfigured("single_tap")
+                return true
+            }
+            override fun onDoubleTap(e: MotionEvent): Boolean {
+                dispatchConfigured("double_tap")
+                return true
+            }
+            override fun onLongPress(e: MotionEvent) {
+                dispatchConfigured("long_press")
+            }
             override fun onFling(e1: MotionEvent?, e2: MotionEvent, velocityX: Float, velocityY: Float): Boolean {
                 val start = e1 ?: return false
-                if (max(abs(e2.x - start.x), abs(e2.y - start.y)) < 28 * density) return false
+                if (max(abs(e2.x - start.x), abs(e2.y - start.y)) < 24 * density) return false
                 dispatchConfigured("swipe")
                 return true
             }
         })
-        chip.setOnTouchListener { _, event -> detector.onTouchEvent(event); true }
+        strip.setOnTouchListener { _, event -> detector.onTouchEvent(event); true }
         val params = WindowManager.LayoutParams(
-            width, height, WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+            width, height,
+            WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.TOP or Gravity.LEFT
-            x = centerX - width / 2
-            y = (centerY - height / 2).coerceAtLeast(0)
+            x = left
+            y = top
             windowAnimations = 0
         }
         try {
-            windowManager.addView(chip, params)
-            overlayView = chip
-        } catch (_: Exception) { overlayView = null }
+            windowManager.addView(strip, params)
+            overlayViews.add(strip)
+        } catch (_: Exception) {
+            // A failed strip is skipped; the remaining strips still stay outside the camera area.
+        }
     }
 
     private fun findTopCutout(): Rect? {
         if (Build.VERSION.SDK_INT < 30) return null
         return try {
             val bounds = windowManager.currentWindowMetrics.windowInsets.displayCutout?.boundingRects ?: return null
-            bounds.filter { it.top <= resources.displayMetrics.density * 80 }
+            bounds.filter { it.top <= resources.displayMetrics.density * 100 }
                 .maxByOrNull { it.width() * it.height() }
-        } catch (_: Exception) { null }
+                ?.let { Rect(it) }
+        } catch (_: Exception) {
+            null
+        }
     }
 
     private fun dispatchConfigured(gesture: String) {
-        val now = System.currentTimeMillis()
-        if (now - lastTriggerAt < ViewConfiguration.getDoubleTapTimeout().toLong()) return
-        lastTriggerAt = now
         scope.launch {
             val current = settings.settings.first()
             val actionId = when (gesture) {
@@ -140,10 +183,15 @@ class GestureXAccessibilityService : AccessibilityService() {
     }
 
     private fun removeOverlay() {
-        overlayView?.let { view -> runCatching { windowManager.removeView(view) } }
-        overlayView = null
+        overlayViews.toList().forEach { view -> runCatching { windowManager.removeView(view) } }
+        overlayViews.clear()
     }
+
     override fun onAccessibilityEvent(event: AccessibilityEvent?) = Unit
     override fun onInterrupt() = removeOverlay()
-    override fun onDestroy() { removeOverlay(); scope.cancel(); super.onDestroy() }
+    override fun onDestroy() {
+        removeOverlay()
+        scope.cancel()
+        super.onDestroy()
+    }
 }
