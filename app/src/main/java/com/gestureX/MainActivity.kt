@@ -34,10 +34,10 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-private val Ink = Color(0xFF080D1B)
-private val Indigo = Color(0xFF00E5FF)
-private val Canvas = Color(0xFF070B16)
-private val Muted = Color(0xFF8FA3BC)
+private val Ink = Color(0xFF101010)
+private val Indigo = Color(0xFFFF6A00)
+private val Canvas = Color(0xFF090909)
+private val Muted = Color(0xFFAAA39D)
 
 private data class ActionOption(val id: String, val title: String, val detail: String, val icon: String)
 private data class LaunchableApp(val label: String, val packageName: String)
@@ -94,10 +94,10 @@ private class GestureXViewModelFactory(private val repository: SettingsRepositor
 private fun GestureXTheme(content: @Composable () -> Unit) {
     MaterialTheme(
         colorScheme = darkColorScheme(
-            primary = Indigo, secondary = Color(0xFFFF3CAC),
-            background = Canvas, surface = Color(0xFF111A2E),
+            primary = Indigo, secondary = Color(0xFFFFB15C),
+            background = Canvas, surface = Color(0xFF191919),
             onBackground = Color(0xFFEAFBFF), onSurface = Color(0xFFEAFBFF),
-            primaryContainer = Color(0xFF123346), secondaryContainer = Color(0xFF351A3C)
+            primaryContainer = Color(0xFF3B1C0C), secondaryContainer = Color(0xFF332014)
         ),
         content = content
     )
@@ -132,7 +132,7 @@ private fun GestureXNavigation() {
 
 @Composable
 private fun WelcomeScreen(onContinue: () -> Unit) {
-    Box(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().background(Brush.linearGradient(listOf(Ink, Color(0xFF293A70)))).padding(26.dp)) {
+    Box(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().background(Brush.linearGradient(listOf(Ink, Color(0xFF26150C)))).padding(26.dp)) {
         Column(Modifier.align(Alignment.Center), verticalArrangement = Arrangement.spacedBy(18.dp)) {
             Text("GESTUREX", color = Color(0xFFBFC8FF), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
             Text("Your camera.\nYour shortcuts.", color = Color.White, style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.ExtraBold)
@@ -161,9 +161,9 @@ private fun DashboardScreen(
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("GESTUREX // NEXUS", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Black, color = Indigo, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)
-                Text("NEON CAMERA CONTROL SYSTEM", color = Color(0xFFFF3CAC), style = MaterialTheme.typography.labelSmall, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)
+                Text("NEON CAMERA CONTROL SYSTEM", color = Color(0xFFFFA14A), style = MaterialTheme.typography.labelSmall, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)
             }
-            Surface(shape = CircleShape, color = Color(0xFF123346)) {
+            Surface(shape = CircleShape, color = Color(0xFF3B1C0C)) {
                 Text("GX", Modifier.padding(horizontal = 14.dp, vertical = 10.dp), color = Indigo, fontWeight = FontWeight.Bold)
             }
         }
@@ -184,7 +184,7 @@ private fun DashboardScreen(
                     }
                 }
                 Button(onClick = onOpenPermissions, modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp), shape = RoundedCornerShape(14.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF00BFD6))) {
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFF6A00))) {
                     Text("Accessibility permission settings")
                 }
                 Text("Android asks you to enable GestureX manually. This is required for system shortcuts.", color = Color(0xFFB8C1D9), style = MaterialTheme.typography.bodySmall)
@@ -205,7 +205,7 @@ private fun DashboardScreen(
 @Composable
 private fun ActionRow(title: String, subtitle: String, icon: String, onClick: () -> Unit) {
     Card(Modifier.fillMaxWidth().clickable(onClick = onClick), shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = Color(0xFF111A2E))) {
+        colors = CardDefaults.cardColors(containerColor = Color(0xFF191919))) {
         Row(Modifier.padding(17.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             Surface(color = Color(0xFF123346), shape = RoundedCornerShape(14.dp)) { Text(icon, Modifier.padding(12.dp), color = Indigo) }
             Column(Modifier.weight(1f)) {
