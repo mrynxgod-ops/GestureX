@@ -130,7 +130,8 @@ private fun GestureXNavigation() {
     val vm: GestureXViewModel = viewModel(factory = remember {
         GestureXViewModelFactory(SettingsRepository(context.applicationContext))
     })
-    val settings by vm.settings.collectAsState(initial = null)
+    var settings by remember { mutableStateOf<GestureXSettings?>(null) }
+    LaunchedEffect(vm) { vm.settings.collect { settings = it } }
     var splashVisible by remember { mutableStateOf(true) }
     LaunchedEffect(Unit) { delay(950); splashVisible = false }
     if (splashVisible || settings == null) { LaunchSplash(); return }
@@ -199,8 +200,11 @@ private fun DashboardScreen(
     onMappings: () -> Unit, onDiagnostics: () -> Unit,
     setPosition: (String) -> Unit, setSize: (String) -> Unit
 ) {
+    var contentVisible by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { delay(120); contentVisible = true }
     var showPosition by remember { mutableStateOf(false) }
     var showSize by remember { mutableStateOf(false) }
+    AnimatedVisibility(visible = contentVisible, enter = fadeIn(tween(520)) + slideInVertically(initialOffsetY = { it / 12 }, animationSpec = tween(520, easing = FastOutSlowInEasing))) {
     Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().background(Canvas).verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -243,6 +247,7 @@ private fun DashboardScreen(
         ActionRow("Device diagnostics", "View saved settings and detection mode", "ⓘ", onDiagnostics)
         Text("Your preferences stay on this phone. Camera cutout detection depends on Android device support.", color = Muted, style = MaterialTheme.typography.bodySmall)
     }
+    }
     if (showPosition) ChoiceDialog("Camera position", listOf("auto" to "Auto detect", "right" to "Right side", "left" to "Left side", "center" to "Center"), settings.overlayPosition, { setPosition(it); showPosition = false }) { showPosition = false }
     if (showSize) ChoiceDialog("Gesture area size", listOf("auto" to "Balanced", "small" to "Slim", "medium" to "Balanced", "large" to "Wide"), settings.overlaySize, { setSize(it); showSize = false }) { showSize = false }
 }
@@ -254,7 +259,7 @@ private fun ActionRow(title: String, subtitle: String, icon: String, onClick: ()
         Row(Modifier.padding(17.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             Surface(color = Color(0xFF123346), shape = RoundedCornerShape(14.dp)) { Text(icon, Modifier.padding(12.dp), color = Indigo) }
             Column(Modifier.weight(1f)) {
-                Text(title, fontWeight = FontWeight.Bold)
+                Text(title, color = PrimaryText, fontWeight = FontWeight.Bold)
                 Text(subtitle, color = Muted, style = MaterialTheme.typography.bodySmall)
             }
             Text("›", color = Muted, style = MaterialTheme.typography.headlineMedium)
@@ -268,7 +273,7 @@ private fun SettingRow(title: String, value: String, icon: String, onClick: () -
         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(icon, color = Indigo, style = MaterialTheme.typography.titleLarge)
             Column(Modifier.weight(1f).padding(start = 12.dp)) {
-                Text(title, fontWeight = FontWeight.SemiBold)
+                Text(title, color = PrimaryText, fontWeight = FontWeight.SemiBold)
                 Text(value, color = Muted, style = MaterialTheme.typography.bodySmall)
             }
             Text("›", color = Muted, style = MaterialTheme.typography.titleLarge)
