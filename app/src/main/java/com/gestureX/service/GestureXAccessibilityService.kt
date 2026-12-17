@@ -77,16 +77,8 @@ class GestureXAccessibilityService : AccessibilityService() {
             offset(dx, dy)
         }
 
-        // Size controls only the safe touch-ring thickness, not the camera-shaped opening.
-        val ringDp = when (size) {
-            "small" -> 6
-            "large" -> 12
-            else -> 8
-        }
-        val gap = (2 * density).toInt()       // minimal gap from the camera edge
-        val thickness = (ringDp * density).toInt()
-        val isRoundPunchHole = target.width().toFloat() / target.height().coerceAtLeast(1) in 0.72f..1.38f
-        addCameraGestureOverlay(target, isRoundPunchHole, gap, thickness, screenWidth, density)
+        // Transparent hit target exactly matches the reported cutout footprint.
+        addCameraGestureOverlay(target, target.width() == target.height(), 0, 0, screenWidth, density)
 
         if (overlayViews.isEmpty()) {
             Toast.makeText(this, "GestureX could not place the camera touch zone.", Toast.LENGTH_SHORT).show()
@@ -97,107 +89,43 @@ class GestureXAccessibilityService : AccessibilityService() {
      * One continuous transparent overlay handles the whole halo. This avoids missed taps and
      * broken swipes caused by separate tiny touch windows around the camera.
      */
-    private fun addCameraGestureOverlay(
-        target: Rect,
-        round: Boolean,
-        gap: Int,
-        thickness: Int,
-        screenWidth: Int,
-        density: Float
-    ) {
-        val screenHeight = resources.displayMetrics.heightPixels
-        val left = (target.left - gap - thickness).coerceAtLeast(0)
-        val top = (target.top - gap - thickness).coerceAtLeast(0)
-        val right = (target.right + gap + thickness).coerceAtMost(screenWidth)
-        val bottom = (target.bottom + gap + thickness).coerceAtMost(screenHeight)
-        val width = right - left
-        val height = bottom - top
+    /** Transparent hit target matching the exact Android camera-cutout bounds. */
+    private fun addCameraGestureOverlay(target: Rect, round: Boolean, gap: Int, thickness: Int, screenWidth: Int, density: Float) {
+        val width = target.width()
+        val height = target.height()
         if (width <= 0 || height <= 0) return
-
-        val inner = Rect(
-            target.left - gap - left,
-            target.top - gap - top,
-            target.right + gap - left,
-            target.bottom + gap - top
-        )
         val detector = GestureDetector(this, object : GestureDetector.SimpleOnGestureListener() {
             override fun onDown(e: MotionEvent) = true
-            override fun onSingleTapConfirmed(e: MotionEvent): Boolean {
-                dispatchConfigured("single_tap")
-                return true
-            }
-            override fun onDoubleTap(e: MotionEvent): Boolean {
-                dispatchConfigured("double_tap")
-                return true
-            }
-            override fun onLongPress(e: MotionEvent) {
-                dispatchConfigured("long_press")
-            }
+            override fun onSingleTapConfirmed(e: MotionEvent): Boolean { dispatchConfigured("single_tap"); return true }
+            override fun onDoubleTap(e: MotionEvent): Boolean { dispatchConfigured("double_tap"); return true }
+            override fun onLongPress(e: MotionEvent) { dispatchConfigured("long_press") }
             override fun onFling(e1: MotionEvent?, e2: MotionEvent, velocityX: Float, velocityY: Float): Boolean {
                 val start = e1 ?: return false
                 if (max(abs(e2.x - start.x), abs(e2.y - start.y)) < 18 * density) return false
-                dispatchConfigured("swipe")
-                return true
+                dispatchConfigured("swipe"); return true
             }
         })
-        val overlay = View(this).apply {
+        val touchTarget = View(this).apply {
             setBackgroundColor(android.graphics.Color.TRANSPARENT)
-            contentDescription = "GestureX camera halo touch area"
-            var tracking = false
-            setOnTouchListener { _, event ->
-                if (event.actionMasked == MotionEvent.ACTION_DOWN) {
-                    val x = event.x
-                    val y = event.y
-                    val insideOuter = x >= 0 && x <= width && y >= 0 && y <= height
-                    val inInner = inner.contains(x.toInt(), y.toInt())
-                    val inRing = if (round) {
-                        val cx = inner.exactCenterX()
-                        val cy = inner.exactCenterY()
-                        val innerRx = inner.width() / 2f
-                        val innerRy = inner.height() / 2f
-                        val outerRx = innerRx + thickness
-                        val outerRy = innerRy + thickness
-                        val dx = (x - cx) / outerRx
-                        val dy = (y - cy) / outerRy
-                        val inOuterEllipse = dx * dx + dy * dy <= 1f
-                        val ix = (x - cx) / innerRx.coerceAtLeast(1f)
-                        val iy = (y - cy) / innerRy.coerceAtLeast(1f)
-                        val inInnerEllipse = ix * ix + iy * iy <= 1f
-                        inOuterEllipse && !inInnerEllipse
-                    } else {
-                        val inOuterRect = x >= inner.left - thickness && x <= inner.right + thickness &&
-                            y >= inner.top - thickness && y <= inner.bottom + thickness
-                        inOuterRect && !inInner && insideOuter
-                    }
-                    tracking = inRing
-                    if (!tracking) return@setOnTouchListener false
-                }
-                if (!tracking) return@setOnTouchListener false
-                detector.onTouchEvent(event)
-                if (event.actionMasked == MotionEvent.ACTION_UP || event.actionMasked == MotionEvent.ACTION_CANCEL) {
-                    tracking = false
-                }
-                true
-            }
+            contentDescription = "GestureX transparent camera-sized gesture target"
+            isClickable = true
+            isFocusable = false
+            setOnTouchListener { _, event -> detector.onTouchEvent(event); true }
         }
-        val params = WindowManager.LayoutParams(
-            width, height,
-            WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
-                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
-            PixelFormat.TRANSLUCENT
-        ).apply {
+        val params = WindowManager.LayoutParams(width, height, WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+            PixelFormat.TRANSLUCENT).apply {
             gravity = Gravity.TOP or Gravity.LEFT
-            x = left
-            y = top
+            x = target.left
+            y = target.top
             windowAnimations = 0
+            if (Build.VERSION.SDK_INT >= 28) layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
         }
         try {
-            windowManager.addView(overlay, params)
-            overlayViews.add(overlay)
+            windowManager.addView(touchTarget, params)
+            overlayViews.add(touchTarget)
         } catch (_: Exception) {
-            // The app remains usable if Android rejects the overlay.
+            Toast.makeText(this@GestureXAccessibilityService, "Camera touch target could not be attached.", Toast.LENGTH_SHORT).show()
         }
     }
 
