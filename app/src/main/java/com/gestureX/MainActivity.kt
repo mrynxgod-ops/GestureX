@@ -34,10 +34,10 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-private val Ink = Color(0xFF10172B)
-private val Indigo = Color(0xFF5865F2)
-private val Canvas = Color(0xFFF4F6FC)
-private val Muted = Color(0xFF788198)
+private val Ink = Color(0xFF080D1B)
+private val Indigo = Color(0xFF00E5FF)
+private val Canvas = Color(0xFF070B16)
+private val Muted = Color(0xFF8FA3BC)
 
 private data class ActionOption(val id: String, val title: String, val detail: String, val icon: String)
 private data class LaunchableApp(val label: String, val packageName: String)
@@ -61,6 +61,11 @@ private val actionOptions = listOf(
     ActionOption("volume_up", "Volume up", "Increase media volume", "＋"),
     ActionOption("volume_down", "Volume down", "Decrease media volume", "－"),
     ActionOption("media_play_pause", "Play / pause media", "Toggle music or video", "⏯"),
+    ActionOption("open_wifi", "Wi-Fi settings", "Open Wi-Fi controls", "⌁"),
+    ActionOption("open_bluetooth", "Bluetooth settings", "Open Bluetooth controls", "ᛒ"),
+    ActionOption("open_display", "Display settings", "Brightness and display controls", "☼"),
+    ActionOption("power_dialog", "Power menu", "Open Android power options", "⏻"),
+    ActionOption("split_screen", "Split screen", "Use two apps together where supported", "▥"),
     ActionOption("none", "Do nothing", "Disable this gesture", "—")
 )
 
@@ -88,10 +93,11 @@ private class GestureXViewModelFactory(private val repository: SettingsRepositor
 @Composable
 private fun GestureXTheme(content: @Composable () -> Unit) {
     MaterialTheme(
-        colorScheme = lightColorScheme(
-            primary = Indigo, secondary = Color(0xFF16A6A0),
-            background = Canvas, surface = Color.White,
-            onBackground = Ink, onSurface = Ink
+        colorScheme = darkColorScheme(
+            primary = Indigo, secondary = Color(0xFFFF3CAC),
+            background = Canvas, surface = Color(0xFF111A2E),
+            onBackground = Color(0xFFEAFBFF), onSurface = Color(0xFFEAFBFF),
+            primaryContainer = Color(0xFF123346), secondaryContainer = Color(0xFF351A3C)
         ),
         content = content
     )
@@ -154,10 +160,10 @@ private fun DashboardScreen(
         verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("GestureX", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.ExtraBold, color = Ink)
-                Text("Smart shortcuts around your camera", color = Muted, style = MaterialTheme.typography.bodyMedium)
+                Text("GESTUREX // NEXUS", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Black, color = Indigo, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)
+                Text("NEON CAMERA CONTROL SYSTEM", color = Color(0xFFFF3CAC), style = MaterialTheme.typography.labelSmall, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)
             }
-            Surface(shape = CircleShape, color = Color(0xFFE7EAFE)) {
+            Surface(shape = CircleShape, color = Color(0xFF123346)) {
                 Text("GX", Modifier.padding(horizontal = 14.dp, vertical = 10.dp), color = Indigo, fontWeight = FontWeight.Bold)
             }
         }
@@ -177,8 +183,8 @@ private fun DashboardScreen(
                         }
                     }
                 }
-                Button(onClick = onOpenPermissions, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF7886FF))) {
+                Button(onClick = onOpenPermissions, modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp), shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF00BFD6))) {
                     Text("Accessibility permission settings")
                 }
                 Text("Android asks you to enable GestureX manually. This is required for system shortcuts.", color = Color(0xFFB8C1D9), style = MaterialTheme.typography.bodySmall)
@@ -199,9 +205,9 @@ private fun DashboardScreen(
 @Composable
 private fun ActionRow(title: String, subtitle: String, icon: String, onClick: () -> Unit) {
     Card(Modifier.fillMaxWidth().clickable(onClick = onClick), shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White)) {
+        colors = CardDefaults.cardColors(containerColor = Color(0xFF111A2E))) {
         Row(Modifier.padding(17.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            Surface(color = Color(0xFFEFF0FF), shape = RoundedCornerShape(14.dp)) { Text(icon, Modifier.padding(12.dp), color = Indigo) }
+            Surface(color = Color(0xFF123346), shape = RoundedCornerShape(14.dp)) { Text(icon, Modifier.padding(12.dp), color = Indigo) }
             Column(Modifier.weight(1f)) {
                 Text(title, fontWeight = FontWeight.Bold)
                 Text(subtitle, color = Muted, style = MaterialTheme.typography.bodySmall)
@@ -238,9 +244,9 @@ private fun ChoiceDialog(title: String, options: List<Pair<String, String>>, sel
 
 @Composable
 private fun MappingScreen(settings: GestureXSettings, setAction: (String, String) -> Unit, onBack: () -> Unit) {
-    Column(Modifier.fillMaxSize().background(Canvas).verticalScroll(rememberScrollState()).padding(20.dp),
+    Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().background(Canvas).verticalScroll(rememberScrollState()).padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Text("Gesture actions", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold)
+        Text("GESTURE MAPPING // CORE", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black, color = Indigo, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)
         Text("Tap any gesture to open its full action list. Your choice is saved automatically.", color = Muted)
         MappingCard("Single tap", "single_tap", settings.singleTapAction, "One quick tap", setAction)
         MappingCard("Double tap", "double_tap", settings.doubleTapAction, "Tap twice quickly", setAction)
@@ -274,16 +280,16 @@ private fun MappingCard(title: String, key: String, selected: String, hint: Stri
     } else null
     val selectedOption = actionOptions.firstOrNull { it.id == selected }
     Card(
-        Modifier.fillMaxWidth().heightIn(min = 78.dp).clickable { expanded = true },
+        Modifier.fillMaxWidth().heightIn(min = 88.dp).clickable { expanded = true },
         shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White)
+        colors = CardDefaults.cardColors(containerColor = Color(0xFF111A2E))
     ) {
         Row(
             Modifier.fillMaxWidth().padding(16.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Surface(color = Color(0xFFEFF0FF), shape = RoundedCornerShape(14.dp)) {
+            Surface(color = Color(0xFF123346), shape = RoundedCornerShape(14.dp)) {
                 Text(
                     when (key) { "single_tap" -> "●"; "double_tap" -> "●●"; "long_press" -> "◉"; else -> "↗" },
                     Modifier.padding(13.dp), color = Indigo
@@ -307,7 +313,7 @@ private fun MappingCard(title: String, key: String, selected: String, hint: Stri
             Column(Modifier.heightIn(max = 480.dp).verticalScroll(rememberScrollState())) {
                 actionOptions.forEach { option ->
                     Row(
-                        Modifier.fillMaxWidth().heightIn(min = 58.dp)
+                        Modifier.fillMaxWidth().heightIn(min = 64.dp)
                             .clickable {
                                 if (option.id == "launch_app") {
                                     expanded = false
@@ -366,7 +372,7 @@ private fun MappingCard(title: String, key: String, selected: String, hint: Stri
                         Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
                             filteredApps.forEach { app ->
                                 Row(
-                                    Modifier.fillMaxWidth().heightIn(min = 56.dp)
+                                    Modifier.fillMaxWidth().heightIn(min = 64.dp)
                                         .clickable {
                                             setAction(key, "launch_app:${app.packageName}")
                                             showApps = false
