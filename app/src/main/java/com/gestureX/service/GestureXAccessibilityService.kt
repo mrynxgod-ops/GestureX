@@ -118,18 +118,7 @@ class GestureXAccessibilityService : AccessibilityService() {
                 if (max(abs(dx), abs(dy)) < 18 * density) return false
                 dispatchConfigured("swipe")
                 return true
-                /* val direction = when {
-                    abs(dx) > abs(dy) * 0.55f && abs(dy) > abs(dx) * 0.55f && dx < 0 && dy < 0 -> "swipe_up_left"
-                    abs(dx) > abs(dy) * 0.55f && abs(dy) > abs(dx) * 0.55f && dx > 0 && dy < 0 -> "swipe_up_right"
-                    abs(dx) > abs(dy) * 0.55f && abs(dy) > abs(dx) * 0.55f && dx < 0 && dy > 0 -> "swipe_down_left"
-                    abs(dx) > abs(dy) * 0.55f && abs(dy) > abs(dx) * 0.55f && dx > 0 && dy > 0 -> "swipe_down_right"
-                    abs(dx) > abs(dy) && dx < 0 -> "swipe_left"
-                    abs(dx) > abs(dy) -> "swipe_right"
-                    dy < 0 -> "swipe_up"
-                    else -> "swipe_down"
-                }
-                dispatchConfigured(direction)
-                return true */
+
             }
         })
         val touchTarget = View(this).apply {
@@ -191,7 +180,7 @@ class GestureXAccessibilityService : AccessibilityService() {
                 runCatching {
                     val vibrator = getSystemService(VIBRATOR_SERVICE) as Vibrator
                     if (Build.VERSION.SDK_INT >= 26) vibrator.vibrate(VibrationEffect.createOneShot(35, VibrationEffect.DEFAULT_AMPLITUDE))
-                    else @Suppress("DEPRECATION") vibrator.vibrate(35)
+                    else { @Suppress("DEPRECATION") vibrator.vibrate(35) }
                 }
             }
             val result = actions.execute(this@GestureXAccessibilityService, actionId, this@GestureXAccessibilityService)
