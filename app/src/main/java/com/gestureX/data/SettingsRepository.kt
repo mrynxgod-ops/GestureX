@@ -15,17 +15,10 @@ data class GestureXSettings(
     val onboardingComplete: Boolean = false,
     val singleTapAction: String = "open_camera",
     val doubleTapAction: String = "open_settings",
-    val tripleTapAction: String = "none",
     val longPressAction: String = "open_settings",
-    val doubleTapHoldAction: String = "none",
-    val swipeUpAction: String = "quick_settings",
-    val swipeDownAction: String = "notifications",
-    val swipeLeftAction: String = "none",
-    val swipeRightAction: String = "none",
-    val swipeUpLeftAction: String = "none",
-    val swipeUpRightAction: String = "none",
-    val swipeDownLeftAction: String = "none",
-    val swipeDownRightAction: String = "none",
+    val swipeAction: String = "quick_settings",
+    val customGesturePath: String = "",
+    val customGestureAction: String = "none",
     val overlayPosition: String = "auto",
     val overlaySize: String = "auto"
 )
@@ -36,17 +29,10 @@ class SettingsRepository(private val context: Context) {
         val onboardingComplete = booleanPreferencesKey("onboarding_complete")
         val singleTapAction = stringPreferencesKey("single_tap_action")
         val doubleTapAction = stringPreferencesKey("double_tap_action")
-        val tripleTapAction = stringPreferencesKey("triple_tap_action")
         val longPressAction = stringPreferencesKey("long_press_action")
-        val doubleTapHoldAction = stringPreferencesKey("double_tap_hold_action")
-        val swipeUpAction = stringPreferencesKey("swipe_up_action")
-        val swipeDownAction = stringPreferencesKey("swipe_down_action")
-        val swipeLeftAction = stringPreferencesKey("swipe_left_action")
-        val swipeRightAction = stringPreferencesKey("swipe_right_action")
-        val swipeUpLeftAction = stringPreferencesKey("swipe_up_left_action")
-        val swipeUpRightAction = stringPreferencesKey("swipe_up_right_action")
-        val swipeDownLeftAction = stringPreferencesKey("swipe_down_left_action")
-        val swipeDownRightAction = stringPreferencesKey("swipe_down_right_action")
+        val swipeAction = stringPreferencesKey("swipe_action")
+        val customGesturePath = stringPreferencesKey("custom_gesture_path")
+        val customGestureAction = stringPreferencesKey("custom_gesture_action")
         val overlayPosition = stringPreferencesKey("overlay_position")
         val overlaySize = stringPreferencesKey("overlay_size")
     }
@@ -56,17 +42,10 @@ class SettingsRepository(private val context: Context) {
             onboardingComplete = p[Keys.onboardingComplete] ?: false,
             singleTapAction = p[Keys.singleTapAction] ?: "open_camera",
             doubleTapAction = p[Keys.doubleTapAction] ?: "open_settings",
-            tripleTapAction = p[Keys.tripleTapAction] ?: "none",
             longPressAction = p[Keys.longPressAction] ?: "open_settings",
-            doubleTapHoldAction = p[Keys.doubleTapHoldAction] ?: "none",
-            swipeUpAction = p[Keys.swipeUpAction] ?: "quick_settings",
-            swipeDownAction = p[Keys.swipeDownAction] ?: "notifications",
-            swipeLeftAction = p[Keys.swipeLeftAction] ?: "none",
-            swipeRightAction = p[Keys.swipeRightAction] ?: "none",
-            swipeUpLeftAction = p[Keys.swipeUpLeftAction] ?: "none",
-            swipeUpRightAction = p[Keys.swipeUpRightAction] ?: "none",
-            swipeDownLeftAction = p[Keys.swipeDownLeftAction] ?: "none",
-            swipeDownRightAction = p[Keys.swipeDownRightAction] ?: "none",
+            swipeAction = p[Keys.swipeAction] ?: "quick_settings",
+            customGesturePath = p[Keys.customGesturePath] ?: "",
+            customGestureAction = p[Keys.customGestureAction] ?: "none",
             overlayPosition = p[Keys.overlayPosition] ?: "auto",
             overlaySize = p[Keys.overlaySize] ?: "auto"
         )
@@ -77,21 +56,23 @@ class SettingsRepository(private val context: Context) {
         val key = when (gesture) {
             "single_tap" -> Keys.singleTapAction
             "double_tap" -> Keys.doubleTapAction
-            "triple_tap" -> Keys.tripleTapAction
             "long_press" -> Keys.longPressAction
-            "double_tap_hold" -> Keys.doubleTapHoldAction
-            "swipe_up" -> Keys.swipeUpAction
-            "swipe_down" -> Keys.swipeDownAction
-            "swipe_left" -> Keys.swipeLeftAction
-            "swipe_right" -> Keys.swipeRightAction
-            "swipe_up_left" -> Keys.swipeUpLeftAction
-            "swipe_up_right" -> Keys.swipeUpRightAction
-            "swipe_down_left" -> Keys.swipeDownLeftAction
-            "swipe_down_right" -> Keys.swipeDownRightAction
-            "swipe" -> Keys.swipeUpAction
+            "swipe" -> Keys.swipeAction
             else -> return
         }
         context.settingsStore.edit { it[key] = actionId }
+    }
+    suspend fun saveCustomGesture(path: String, actionId: String) {
+        context.settingsStore.edit {
+            it[Keys.customGesturePath] = path
+            it[Keys.customGestureAction] = actionId
+        }
+    }
+    suspend fun clearCustomGesture() {
+        context.settingsStore.edit {
+            it[Keys.customGesturePath] = ""
+            it[Keys.customGestureAction] = "none"
+        }
     }
     suspend fun setOverlayPosition(value: String) { context.settingsStore.edit { it[Keys.overlayPosition] = value } }
     suspend fun setOverlaySize(value: String) { context.settingsStore.edit { it[Keys.overlaySize] = value } }
