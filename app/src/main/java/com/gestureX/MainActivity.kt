@@ -62,7 +62,8 @@ private data class LaunchableApp(val label: String, val packageName: String)
 private val actionOptions = listOf(
     ActionOption("launch_app", "Choose an app", "Pick an installed app to launch", "📲"),
     ActionOption("open_camera", "Open camera", "Launch the default camera", "📷"),
-    ActionOption("record_video", "Record video", "Open camera in video mode", "🎥"),
+    ActionOption("record_front_video", "Record front camera", "Open video capture with front camera requested", "🤳"),
+    ActionOption("record_back_video", "Record back camera", "Open video capture with rear camera requested", "🎥"),
     ActionOption("record_audio", "Record audio", "Open the phone audio recorder", "🎙️"),
     ActionOption("flashlight", "Flashlight", "Toggle the rear LED torch", "🔦"),
     ActionOption("open_settings", "Phone settings", "Open Android settings", "⚙️"),
