@@ -54,9 +54,12 @@ class GestureXAccessibilityService : AccessibilityService() {
         } else resources.displayMetrics.widthPixels
         val reportedCutout = findTopCutout()
         val base = reportedCutout ?: run {
-            val diameter = (44 * density).toInt()
-            val centerX = screenWidth - (34 * density).toInt()
-            Rect(centerX - diameter / 2, (8 * density).toInt(), centerX + diameter / 2, (8 * density).toInt() + diameter)
+            // OPPO A78 commonly uses a top-left punch hole; generic fallback is a centered notch.
+            val isOppoA78 = Build.MANUFACTURER.equals("OPPO", true) && Build.MODEL.contains("A78", true)
+            val diameter = (if (isOppoA78) 28 else 38).let { (it * density).toInt() }
+            val centerX = if (isOppoA78) (28 * density).toInt() else screenWidth / 2
+            val top = (8 * density).toInt()
+            Rect(centerX - diameter / 2, top, centerX + diameter / 2, top + diameter)
         }
 
         // Manual positioning only moves the camera-shaped guide; Auto uses the real cutout coordinates.
@@ -75,11 +78,11 @@ class GestureXAccessibilityService : AccessibilityService() {
 
         // Size controls only the safe touch-ring thickness, not the camera-shaped opening.
         val ringDp = when (size) {
-            "small" -> 16
-            "large" -> 28
-            else -> 22
+            "small" -> 6
+            "large" -> 12
+            else -> 8
         }
-        val gap = (5 * density).toInt()       // clear gap between camera cutout and touch strip
+        val gap = (2 * density).toInt()       // minimal gap from the camera edge
         val thickness = (ringDp * density).toInt()
         val outerLeft = (target.left - gap - thickness).coerceAtLeast(0)
         val outerRight = (target.right + gap + thickness).coerceAtMost(screenWidth)
@@ -87,42 +90,31 @@ class GestureXAccessibilityService : AccessibilityService() {
         val innerBottom = target.bottom.coerceAtLeast(innerTop + 1)
 
         val aspect = target.width().toFloat() / target.height().coerceAtLeast(1)
-        if (aspect in 0.78f..1.28f) {
-            // Round punch-hole: eight short touch pads form a circular/octagonal halo.
-            // Every pad's inner edge remains outside the reported camera bounds.
-            val cx = target.centerX()
-            val cy = target.centerY()
-            val pad = (thickness * 0.72f).toInt().coerceAtLeast(1)
-            val horizontalSpan = (target.width() * 0.72f).toInt().coerceAtLeast(pad)
-            val verticalSpan = (target.height() * 0.72f).toInt().coerceAtLeast(pad)
-            addGestureStrip(cx - horizontalSpan / 2, target.top - gap - thickness,
-                cx + horizontalSpan / 2, target.top - gap, density)
-            addGestureStrip(cx - horizontalSpan / 2, target.bottom + gap,
-                cx + horizontalSpan / 2, target.bottom + gap + thickness, density)
-            addGestureStrip(target.left - gap - thickness, cy - verticalSpan / 2,
-                target.left - gap, cy + verticalSpan / 2, density)
-            addGestureStrip(target.right + gap, cy - verticalSpan / 2,
-                target.right + gap + thickness, cy + verticalSpan / 2, density)
-
-            val diagonalRadius = (max(target.width(), target.height()) / 2f) + gap + thickness / 2f
-            val diagonalOffset = (diagonalRadius * 0.7071f).toInt()
-            listOf(-1, 1).forEach { sx ->
-                listOf(-1, 1).forEach { sy ->
-                    val x = cx + sx * diagonalOffset
-                    val y = cy + sy * diagonalOffset
-                    addGestureStrip(x - pad / 2, y - pad / 2, x + pad / 2, y + pad / 2, density)
-                }
+        if (aspect in 0.72f..1.38f) {
+            // Punch-hole: 8 compact pads positioned around an ellipse, not a large square.
+            val cx = target.exactCenterX()
+            val cy = target.exactCenterY()
+            val rx = target.width() / 2f + gap + thickness / 2f
+            val ry = target.height() / 2f + gap + thickness / 2f
+            val pad = thickness.coerceAtLeast((5 * density).toInt())
+            for (i in 0 until 8) {
+                val angle = Math.toRadians(i * 45.0)
+                val x = (cx + kotlin.math.cos(angle) * rx).toInt()
+                val y = (cy + kotlin.math.sin(angle) * ry).toInt()
+                addGestureStrip(x - pad / 2, y - pad / 2, x + (pad + 1) / 2, y + (pad + 1) / 2, density)
             }
         } else {
-            // Teardrop/pill notch: follow its rectangular outline with four safe outer strips.
-            addGestureStrip(outerLeft, (target.top - gap - thickness).coerceAtLeast(0),
-                outerRight, (target.top - gap).coerceAtLeast(0), density)
-            addGestureStrip(outerLeft, target.bottom + gap,
-                outerRight, target.bottom + gap + thickness, density)
-            addGestureStrip((target.left - gap - thickness).coerceAtLeast(0), innerTop,
-                (target.left - gap).coerceAtLeast(0), innerBottom, density)
-            addGestureStrip(target.right + gap, innerTop,
-                (target.right + gap + thickness).coerceAtMost(screenWidth), innerBottom, density)
+            // Waterdrop / notch: slim touch pads immediately outside the reported cutout bounds.
+            val horizontalPad = (target.width() * 0.62f).toInt().coerceAtLeast(thickness)
+            val centerX = target.centerX()
+            addGestureStrip(centerX - horizontalPad / 2, (target.top - gap - thickness).coerceAtLeast(0),
+                centerX + horizontalPad / 2, (target.top - gap).coerceAtLeast(0), density)
+            addGestureStrip(centerX - horizontalPad / 2, target.bottom + gap,
+                centerX + horizontalPad / 2, target.bottom + gap + thickness, density)
+            addGestureStrip((target.left - gap - thickness).coerceAtLeast(0), target.top + thickness,
+                (target.left - gap).coerceAtLeast(0), target.bottom - thickness, density)
+            addGestureStrip(target.right + gap, target.top + thickness,
+                (target.right + gap + thickness).coerceAtMost(screenWidth), target.bottom - thickness, density)
         }
 
         if (overlayViews.isEmpty()) {
