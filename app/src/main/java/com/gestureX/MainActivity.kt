@@ -191,7 +191,7 @@ private fun DashboardScreen(
             }
         }
         Text("PERSONALIZE", color = Muted, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
-        ActionRow("Gesture actions", "Choose from 19 actions or launch any installed app", "✦", onMappings)
+        ActionRow("Gesture actions", "Choose from 24 actions or launch any installed app", "✦", onMappings)
         Text("CAMERA CUTOUT", color = Muted, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
         SettingRow("Position", when(settings.overlayPosition) { "right" -> "Right side"; "left" -> "Left side"; "center" -> "Center"; else -> "Auto detect camera" }, "⌖") { showPosition = true }
         SettingRow("Touch-zone thickness", settings.overlaySize.replaceFirstChar { it.uppercase() }, "▭") { showSize = true }
