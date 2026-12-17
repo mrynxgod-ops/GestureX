@@ -21,7 +21,8 @@ class ActionRegistry {
     val actions = listOf(
         ActionDefinition("launch_app", "Choose an app", "Select any installed app to launch."),
         ActionDefinition("open_camera", "Open camera", "Launch the default camera."),
-        ActionDefinition("record_video", "Record video", "Open camera in video mode."),
+        ActionDefinition("record_front_video", "Record front camera", "Open video capture requesting the front camera."),
+        ActionDefinition("record_back_video", "Record back camera", "Open video capture requesting the rear camera."),
         ActionDefinition("record_audio", "Record audio", "Open the device audio recorder."),
         ActionDefinition("flashlight", "Flashlight", "Toggle the rear LED torch (Camera permission required)."),
         ActionDefinition("open_settings", "Phone settings", "Open Android settings."),
@@ -115,7 +116,8 @@ class ActionRegistry {
                 "lock_screen" -> if (Build.VERSION.SDK_INT >= 28) global(service, AccessibilityService.GLOBAL_ACTION_LOCK_SCREEN)
                     else ActionResult.Unsupported("Lock screen requires Android 9 or newer.")
                 "scroll_top" -> scrollToTop(service)
-                "record_video" -> launch(context, Intent(MediaStore.ACTION_VIDEO_CAPTURE))
+                "record_front_video" -> launch(context, Intent(MediaStore.ACTION_VIDEO_CAPTURE).putExtra("android.intent.extras.CAMERA_FACING", 1))
+                "record_back_video" -> launch(context, Intent(MediaStore.ACTION_VIDEO_CAPTURE).putExtra("android.intent.extras.CAMERA_FACING", 0))
                 "record_audio" -> launch(context, Intent(MediaStore.Audio.Media.RECORD_SOUND_ACTION))
                 "screen_rotation" -> launch(context, Intent(Settings.ACTION_DISPLAY_SETTINGS))
                 "dnd_settings" -> launch(context, if (Build.VERSION.SDK_INT >= 24) Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS) else Intent(Settings.ACTION_SOUND_SETTINGS))
