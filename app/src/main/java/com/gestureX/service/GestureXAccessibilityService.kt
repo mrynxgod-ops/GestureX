@@ -55,7 +55,8 @@ class GestureXAccessibilityService : AccessibilityService() {
         val reportedCutout = findTopCutout()
         val base = reportedCutout ?: run {
             // OPPO A78 commonly uses a top-left punch hole; generic fallback is a centered notch.
-            val isOppoA78 = Build.MANUFACTURER.equals("OPPO", true) && Build.MODEL.contains("A78", true)
+            val isOppoA78 = Build.MANUFACTURER.equals("OPPO", true) &&
+                (Build.MODEL.contains("A78", true) || Build.MODEL.contains("CPH2565", true))
             val diameter = (if (isOppoA78) 28 else 38).let { (it * density).toInt() }
             val centerX = if (isOppoA78) (28 * density).toInt() else screenWidth / 2
             val top = (8 * density).toInt()
