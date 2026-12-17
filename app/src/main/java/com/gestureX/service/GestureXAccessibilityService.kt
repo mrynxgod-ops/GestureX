@@ -34,6 +34,7 @@ class GestureXAccessibilityService : AccessibilityService() {
     private lateinit var windowManager: WindowManager
     private val overlayViews = mutableListOf<View>()
     private val actions = ActionRegistry()
+    @Volatile private var cachedCustomGesturePath: String = ""
 
     override fun onServiceConnected() {
         super.onServiceConnected()
@@ -41,6 +42,7 @@ class GestureXAccessibilityService : AccessibilityService() {
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
         scope.launch {
             settings.settings.collect { state ->
+                cachedCustomGesturePath = state.customGesturePath
                 if (state.overlayEnabled) attachOverlay(state.overlayPosition, state.overlaySize)
                 else removeOverlay()
             }
@@ -256,7 +258,7 @@ class GestureXAccessibilityService : AccessibilityService() {
 
     private fun matchesCustomGesture(points: List<Pair<Float, Float>>): Boolean {
         if (points.size < 8) return false
-        val saved = kotlinx.coroutines.runBlocking { settings.settings.first().customGesturePath }
+        val saved = cachedCustomGesturePath
         if (saved.isBlank()) return false
         val target = saved.split(";").mapNotNull {
             val parts = it.split(",")
