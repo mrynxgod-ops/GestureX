@@ -310,14 +310,28 @@ private fun ChoiceDialog(title: String, options: List<Pair<String, String>>, sel
 
 @Composable
 private fun MappingScreen(settings: GestureXSettings, setAction: (String, String) -> Unit, onBack: () -> Unit) {
+    val mappings = listOf(
+        Triple("single_tap", "Single tap", "One quick touch") to settings.singleTapAction,
+        Triple("double_tap", "Double tap", "Tap twice quickly") to settings.doubleTapAction,
+        Triple("triple_tap", "Triple tap", "Tap three times quickly") to settings.tripleTapAction,
+        Triple("long_press", "Long press", "Touch and hold") to settings.longPressAction,
+        Triple("double_tap_hold", "Double tap + hold", "Tap twice; keep the second touch held") to settings.doubleTapHoldAction,
+        Triple("swipe_up", "Swipe up", "One-finger swipe upward") to settings.swipeUpAction,
+        Triple("swipe_down", "Swipe down", "One-finger swipe downward") to settings.swipeDownAction,
+        Triple("swipe_left", "Swipe left", "One-finger swipe left") to settings.swipeLeftAction,
+        Triple("swipe_right", "Swipe right", "One-finger swipe right") to settings.swipeRightAction,
+        Triple("swipe_up_left", "Swipe up-left", "One-finger diagonal swipe") to settings.swipeUpLeftAction,
+        Triple("swipe_up_right", "Swipe up-right", "One-finger diagonal swipe") to settings.swipeUpRightAction,
+        Triple("swipe_down_left", "Swipe down-left", "One-finger diagonal swipe") to settings.swipeDownLeftAction,
+        Triple("swipe_down_right", "Swipe down-right", "One-finger diagonal swipe") to settings.swipeDownRightAction
+    )
     Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().background(Canvas).verticalScroll(rememberScrollState()).padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Text("GestureX", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = PrimaryText)
-        Text("Choose what happens when you tap, double-tap, hold or swipe the camera zone. Changes save automatically.", color = SecondaryText, style = MaterialTheme.typography.bodyMedium)
-        MappingCard("Single tap", "single_tap", settings.singleTapAction, "One quick tap", setAction)
-        MappingCard("Double tap", "double_tap", settings.doubleTapAction, "Tap twice quickly", setAction)
-        MappingCard("Long press", "long_press", settings.longPressAction, "Touch and hold", setAction)
-        MappingCard("Swipe", "swipe", settings.swipeAction, "Swipe in any direction", setAction)
+        Text("All 13 gestures use one finger on the same camera touch zone. Multi-finger gestures are disabled.", color = SecondaryText, style = MaterialTheme.typography.bodyMedium)
+        mappings.forEach { (item, selected) ->
+            MappingCard(item.second, item.first, selected, item.third, setAction)
+        }
         Button(onClick = onBack, modifier = Modifier.fillMaxWidth().heightIn(min = 58.dp), shape = RoundedCornerShape(18.dp), colors = ButtonDefaults.buttonColors(containerColor = Indigo, contentColor = Color.White)) { Text("Back to dashboard", fontWeight = FontWeight.Bold) }
     }
 }
