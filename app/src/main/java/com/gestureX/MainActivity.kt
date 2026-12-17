@@ -219,8 +219,9 @@ private fun DashboardScreen(
     LaunchedEffect(Unit) { delay(120); contentVisible = true }
     var showPosition by remember { mutableStateOf(false) }
     var showSize by remember { mutableStateOf(false) }
+    val context = LocalContext.current
     val cameraPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        Toast.makeText(context = LocalContext.current, text = if (granted) "Camera permission enabled for flashlight." else "Camera permission is needed for the flashlight shortcut.", duration = Toast.LENGTH_SHORT).show()
+        Toast.makeText(context, if (granted) "Camera permission enabled for flashlight." else "Camera permission is needed for the flashlight shortcut.", Toast.LENGTH_SHORT).show()
     }
     AnimatedVisibility(visible = contentVisible, enter = fadeIn(tween(520)) + slideInVertically(initialOffsetY = { it / 12 }, animationSpec = tween(520, easing = FastOutSlowInEasing))) {
     Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().background(Canvas).verticalScroll(rememberScrollState()).padding(20.dp),
