@@ -36,6 +36,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -165,10 +166,11 @@ private fun GestureXNavigation() {
             DashboardScreen(loadedSettings, vm::setEnabled,
                 { context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) },
                 { nav.navigate("mappings") }, { nav.navigate("diagnostics") },
-                vm::setPosition, vm::setSize, vm::setHapticFeedback)
+                vm::setPosition, vm::setSize, vm::setHapticFeedback, { nav.navigate("updates") })
         }
         composable("mappings") { MappingScreen(loadedSettings, vm::setAction) { nav.popBackStack() } }
         composable("diagnostics") { DiagnosticsScreen(loadedSettings) { nav.popBackStack() } }
+        composable("updates") { UpdateScreen { nav.popBackStack() } }
     }
 }
 
@@ -215,7 +217,8 @@ private fun LaunchSplash() {
 private fun DashboardScreen(
     settings: GestureXSettings, onToggle: (Boolean) -> Unit, onOpenPermissions: () -> Unit,
     onMappings: () -> Unit, onDiagnostics: () -> Unit,
-    setPosition: (String) -> Unit, setSize: (String) -> Unit, setHapticFeedback: (Boolean) -> Unit
+    setPosition: (String) -> Unit, setSize: (String) -> Unit, setHapticFeedback: (Boolean) -> Unit,
+    onUpdates: () -> Unit
 ) {
     var contentVisible by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { delay(120); contentVisible = true }
@@ -267,6 +270,7 @@ private fun DashboardScreen(
                 Switch(checked = settings.hapticFeedback, onCheckedChange = setHapticFeedback)
             }
         }
+        ActionRow("App updates", "Check for the latest GestureX release", "↻", onUpdates)
         ActionRow("Device diagnostics", "View saved settings and detection mode", "ⓘ", onDiagnostics)
         Text("Your preferences stay on this phone. Camera cutout detection depends on Android device support.", color = Muted, style = MaterialTheme.typography.bodySmall)
     }
