@@ -22,7 +22,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.max
-import kotlin.math.atan2
+import kotlin.math.sqrt
 
 /**
  * Creates four small touch strips around (never over) the Android-reported camera cutout.
@@ -119,7 +119,9 @@ class GestureXAccessibilityService : AccessibilityService() {
                 val dx = e2.x - start.x
                 val dy = e2.y - start.y
                 if (max(abs(dx), abs(dy)) < 18 * density) return false
-                val direction = when {
+                dispatchConfigured("swipe")
+                return true
+                /* val direction = when {
                     abs(dx) > abs(dy) * 0.55f && abs(dy) > abs(dx) * 0.55f && dx < 0 && dy < 0 -> "swipe_up_left"
                     abs(dx) > abs(dy) * 0.55f && abs(dy) > abs(dx) * 0.55f && dx > 0 && dy < 0 -> "swipe_up_right"
                     abs(dx) > abs(dy) * 0.55f && abs(dy) > abs(dx) * 0.55f && dx < 0 && dy > 0 -> "swipe_down_left"
@@ -130,7 +132,7 @@ class GestureXAccessibilityService : AccessibilityService() {
                     else -> "swipe_down"
                 }
                 dispatchConfigured(direction)
-                return true
+                return true */
             }
         })
         val touchTarget = View(this).apply {
@@ -138,11 +140,29 @@ class GestureXAccessibilityService : AccessibilityService() {
             contentDescription = "GestureX transparent touch target beside camera"
             isClickable = true
             isFocusable = false
+            val customPoints = mutableListOf<Pair<Float, Float>>()
             setOnTouchListener { _, event ->
-                if (event.pointerCount == 1 && event.actionMasked != MotionEvent.ACTION_POINTER_DOWN) {
-                    detector.onTouchEvent(event)
+                if (event.pointerCount != 1 || event.actionMasked == MotionEvent.ACTION_POINTER_DOWN) {
+                    val cancel = MotionEvent.obtain(event).apply { action = MotionEvent.ACTION_CANCEL }
+                    detector.onTouchEvent(cancel)
+                    cancel.recycle()
+                    customPoints.clear()
                 } else {
-                    detector.onTouchEvent(MotionEvent.obtain(event).apply { action = MotionEvent.ACTION_CANCEL })
+                    when (event.actionMasked) {
+                        MotionEvent.ACTION_DOWN -> { customPoints.clear(); customPoints.add(event.x to event.y); detector.onTouchEvent(event) }
+                        MotionEvent.ACTION_MOVE -> { customPoints.add(event.x to event.y); detector.onTouchEvent(event) }
+                        MotionEvent.ACTION_UP -> {
+                            customPoints.add(event.x to event.y)
+                            if (matchesCustomGesture(customPoints)) {
+                                val cancel = MotionEvent.obtain(event).apply { action = MotionEvent.ACTION_CANCEL }
+                                detector.onTouchEvent(cancel)
+                                cancel.recycle()
+                                dispatchConfigured("custom_gesture")
+                            } else detector.onTouchEvent(event)
+                            customPoints.clear()
+                        }
+                        else -> detector.onTouchEvent(event)
+                    }
                 }
                 true
             }
@@ -234,6 +254,49 @@ class GestureXAccessibilityService : AccessibilityService() {
         }
     }
 
+    private fun matchesCustomGesture(points: List<Pair<Float, Float>>): Boolean {
+        if (points.size < 8) return false
+        val saved = kotlinx.coroutines.runBlocking { settings.settings.first().customGesturePath }
+        if (saved.isBlank()) return false
+        val target = saved.split(";").mapNotNull {
+            val parts = it.split(",")
+            if (parts.size != 2) null else runCatching { parts[0].toFloat() to parts[1].toFloat() }.getOrNull()
+        }
+        if (target.size < 4) return false
+        fun normalize(input: List<Pair<Float, Float>>): List<Pair<Float, Float>> {
+            val minX = input.minOf { it.first }; val maxX = input.maxOf { it.first }
+            val minY = input.minOf { it.second }; val maxY = input.maxOf { it.second }
+            val w = (maxX - minX).coerceAtLeast(1f); val h = (maxY - minY).coerceAtLeast(1f)
+            return input.map { ((it.first-minX)/w) to ((it.second-minY)/h) }
+        }
+        fun resample(input: List<Pair<Float, Float>>, count: Int): List<Pair<Float, Float>> {
+            val path = normalize(input)
+            val lengths = mutableListOf(0f)
+            for (i in 1 until path.size) {
+                val dx = path[i].first-path[i-1].first; val dy = path[i].second-path[i-1].second
+                lengths.add(lengths.last() + sqrt(dx*dx+dy*dy))
+            }
+            val total = lengths.last()
+            if (total < 0.12f) return emptyList()
+            return (0 until count).map { n ->
+                val wanted = total * n / (count - 1)
+                val idx = (1 until lengths.size).firstOrNull { lengths[it] >= wanted } ?: (lengths.size-1)
+                val before = (idx-1).coerceAtLeast(0)
+                val span = (lengths[idx]-lengths[before]).coerceAtLeast(0.0001f)
+                val t = ((wanted-lengths[before])/span).coerceIn(0f,1f)
+                (path[before].first+(path[idx].first-path[before].first)*t) to
+                    (path[before].second+(path[idx].second-path[before].second)*t)
+            }
+        }
+        val a = resample(points, 16); val b = resample(target, 16)
+        if (a.isEmpty() || b.isEmpty()) return false
+        val error = a.indices.map { i ->
+            val dx = a[i].first-b[i].first; val dy = a[i].second-b[i].second
+            sqrt(dx*dx+dy*dy)
+        }.average()
+        return error < 0.28
+    }
+
     private fun dispatchConfigured(gesture: String) {
         scope.launch {
             val current = settings.settings.first()
@@ -241,15 +304,8 @@ class GestureXAccessibilityService : AccessibilityService() {
                 "single_tap" -> current.singleTapAction
                 "double_tap" -> current.doubleTapAction
                 "long_press" -> current.longPressAction
-                "double_tap_hold" -> current.doubleTapHoldAction
-                "swipe_up" -> current.swipeUpAction
-                "swipe_down" -> current.swipeDownAction
-                "swipe_left" -> current.swipeLeftAction
-                "swipe_right" -> current.swipeRightAction
-                "swipe_up_left" -> current.swipeUpLeftAction
-                "swipe_up_right" -> current.swipeUpRightAction
-                "swipe_down_left" -> current.swipeDownLeftAction
-                "swipe_down_right" -> current.swipeDownRightAction
+                "swipe" -> current.swipeAction
+                "custom_gesture" -> current.customGestureAction
                 else -> "none"
             }
             val result = actions.execute(this@GestureXAccessibilityService, actionId, this@GestureXAccessibilityService)
