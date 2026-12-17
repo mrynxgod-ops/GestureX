@@ -63,21 +63,31 @@ class GestureXAccessibilityService : AccessibilityService() {
             Rect(centerX - diameter / 2, top, centerX + diameter / 2, top + diameter)
         }
 
-        // Manual positioning only moves the camera-shaped guide; Auto uses the real cutout coordinates.
-        val targetCenterX = when (position) {
-            "right" -> screenWidth - (34 * density).toInt()
-            "left" -> (34 * density).toInt()
-            "center" -> screenWidth / 2
-            else -> base.centerX()
+        // Keep the real camera cutout completely clear. Place a transparent
+        // touch target of the SAME dimensions immediately beside it.
+        val gap = (2 * density).toInt().coerceAtLeast(1)
+        val targetWidth = base.width().coerceAtLeast((24 * density).toInt())
+        val targetHeight = base.height().coerceAtLeast((24 * density).toInt())
+        val belowLeft = base.left.coerceIn(0, (screenWidth - targetWidth).coerceAtLeast(0))
+        val belowTop = base.bottom + gap
+        val targetLeft = when (position) {
+            "right" -> (base.right + gap).coerceAtMost(screenWidth - targetWidth)
+            "left" -> (base.left - gap - targetWidth).coerceAtLeast(0)
+            "center" -> belowLeft
+            else -> {
+                when {
+                    base.width() > base.height() * 1.5f -> belowLeft
+                    base.centerX() < screenWidth / 2 && base.right + gap + targetWidth <= screenWidth -> base.right + gap
+                    base.centerX() >= screenWidth / 2 && base.left - gap - targetWidth >= 0 -> base.left - gap - targetWidth
+                    else -> belowLeft
+                }
+            }
         }
-        val targetTop = if (position == "auto" && reportedCutout != null) base.top else (8 * density).toInt()
-        val target = Rect(base).apply {
-            val dx = targetCenterX - centerX()
-            val dy = targetTop - top
-            offset(dx, dy)
-        }
-
-        // Transparent hit target exactly matches the reported cutout footprint.
+        val targetTop = if (position == "center" || (position == "auto" && (base.width() > base.height() * 1.5f ||
+            (base.centerX() < screenWidth / 2 && base.right + gap + targetWidth > screenWidth) ||
+            (base.centerX() >= screenWidth / 2 && base.left - gap - targetWidth < 0)))) belowTop else base.top
+        val target = Rect(targetLeft.coerceIn(0, (screenWidth - targetWidth).coerceAtLeast(0)), targetTop,
+            targetLeft.coerceIn(0, (screenWidth - targetWidth).coerceAtLeast(0)) + targetWidth, targetTop + targetHeight)
         addCameraGestureOverlay(target, target.width() == target.height(), 0, 0, screenWidth, density)
 
         if (overlayViews.isEmpty()) {
@@ -89,7 +99,7 @@ class GestureXAccessibilityService : AccessibilityService() {
      * One continuous transparent overlay handles the whole halo. This avoids missed taps and
      * broken swipes caused by separate tiny touch windows around the camera.
      */
-    /** Transparent hit target matching the exact Android camera-cutout bounds. */
+    /** Transparent hit target matching camera dimensions, placed just beside (never over) the lens. */
     private fun addCameraGestureOverlay(target: Rect, round: Boolean, gap: Int, thickness: Int, screenWidth: Int, density: Float) {
         val width = target.width()
         val height = target.height()
@@ -107,7 +117,7 @@ class GestureXAccessibilityService : AccessibilityService() {
         })
         val touchTarget = View(this).apply {
             setBackgroundColor(android.graphics.Color.TRANSPARENT)
-            contentDescription = "GestureX transparent camera-sized gesture target"
+            contentDescription = "GestureX transparent touch target beside camera"
             isClickable = true
             isFocusable = false
             setOnTouchListener { _, event -> detector.onTouchEvent(event); true }
