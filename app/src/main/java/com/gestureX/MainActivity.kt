@@ -58,6 +58,9 @@ private data class LaunchableApp(val label: String, val packageName: String)
 private val actionOptions = listOf(
     ActionOption("launch_app", "Choose an app", "Pick an installed app to launch", "📲"),
     ActionOption("open_camera", "Open camera", "Launch the default camera", "📷"),
+    ActionOption("record_video", "Record video", "Open camera in video mode", "🎥"),
+    ActionOption("record_audio", "Record audio", "Open the phone audio recorder", "🎙️"),
+    ActionOption("flashlight", "Flashlight", "Toggle the rear LED torch", "🔦"),
     ActionOption("open_settings", "Phone settings", "Open Android settings", "⚙️"),
     ActionOption("open_calculator", "Calculator", "Open your calculator app", "🧮"),
     ActionOption("open_browser", "Open browser", "Launch your default browser", "🌐"),
@@ -72,6 +75,14 @@ private val actionOptions = listOf(
     ActionOption("quick_settings", "Quick settings", "Open Wi-Fi, Bluetooth and more", "☷"),
     ActionOption("screenshot", "Take screenshot", "Capture the current screen", "▧"),
     ActionOption("lock_screen", "Lock screen", "Lock the phone", "🔒"),
+    ActionOption("scroll_top", "Scroll to top", "Scroll the current page to its beginning", "⬆️"),
+    ActionOption("screen_rotation", "Rotation settings", "Open auto-rotate controls", "🔄"),
+    ActionOption("dnd_settings", "Do Not Disturb", "Open Do Not Disturb controls", "🔕"),
+    ActionOption("qr_scanner", "QR / barcode scanner", "Open an installed scanner app", "▦"),
+    ActionOption("brightness", "Brightness", "Open display brightness controls", "☀️"),
+    ActionOption("ringer_mode", "Ringer mode", "Open sound and vibration controls", "🔔"),
+    ActionOption("music_next", "Next track", "Skip to the next track", "⏭️"),
+    ActionOption("music_previous", "Previous track", "Go to the previous track", "⏮️"),
     ActionOption("volume_up", "Volume up", "Increase media volume", "＋"),
     ActionOption("volume_down", "Volume down", "Decrease media volume", "－"),
     ActionOption("media_play_pause", "Play / pause media", "Toggle music or video", "⏯"),
@@ -209,11 +220,7 @@ private fun DashboardScreen(
         verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("GESTUREX // NEXUS", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Black, color = Indigo, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)
-                Text("NEON CAMERA CONTROL SYSTEM", color = Color(0xFFFFA14A), style = MaterialTheme.typography.labelSmall, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)
-            }
-            Surface(shape = CircleShape, color = Color(0xFF3B1C0C)) {
-                Text("GX", Modifier.padding(horizontal = 14.dp, vertical = 10.dp), color = Indigo, fontWeight = FontWeight.Bold)
+                Text("GestureX", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = PrimaryText)
             }
         }
         Card(shape = RoundedCornerShape(26.dp), colors = CardDefaults.cardColors(containerColor = Ink)) {
@@ -296,8 +303,7 @@ private fun ChoiceDialog(title: String, options: List<Pair<String, String>>, sel
 private fun MappingScreen(settings: GestureXSettings, setAction: (String, String) -> Unit, onBack: () -> Unit) {
     Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().background(Canvas).verticalScroll(rememberScrollState()).padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Text("GESTURE MAPPING", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Black, color = Indigo, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)
-        Text("CUSTOMIZE YOUR SHORTCUTS", style = MaterialTheme.typography.labelMedium, color = Color(0xFFFFB27A), fontWeight = FontWeight.Bold)
+        Text("GestureX", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = PrimaryText)
         Text("Choose what happens when you tap, double-tap, hold or swipe the camera zone. Changes save automatically.", color = SecondaryText, style = MaterialTheme.typography.bodyMedium)
         MappingCard("Single tap", "single_tap", settings.singleTapAction, "One quick tap", setAction)
         MappingCard("Double tap", "double_tap", settings.doubleTapAction, "Tap twice quickly", setAction)
@@ -456,11 +462,8 @@ private fun DiagnosticsScreen(settings: GestureXSettings, onBack: () -> Unit) {
     Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().background(Canvas)
         .verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Text("DEVICE DIAGNOSTICS", style = MaterialTheme.typography.headlineSmall,
-            fontWeight = FontWeight.Black, color = Indigo,
-            fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)
-        Text("GESTUREX SYSTEM STATUS", color = Color(0xFFFFB27A),
-            style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+        Text("GestureX", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = PrimaryText)
+        Text("Device diagnostics", color = SecondaryText, style = MaterialTheme.typography.bodyMedium)
         Card(shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(
             containerColor = CardSurface, contentColor = PrimaryText)) {
             Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
