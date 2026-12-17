@@ -480,58 +480,6 @@ private fun MappingCard(title: String, key: String, selected: String, hint: Stri
 
 
 @Composable
-private fun CustomGestureScreen(settings: GestureXSettings, saveGesture: (String, String) -> Unit, clearGesture: () -> Unit, onBack: () -> Unit) {
-    var points by remember { mutableStateOf(listOf<Offset>()) }
-    var selectedAction by remember { mutableStateOf(settings.customGestureAction) }
-    var chooseAction by remember { mutableStateOf(false) }
-    val selected = actionOptions.firstOrNull { it.id == selectedAction }
-    Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().background(Canvas).verticalScroll(rememberScrollState()).padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Text("Create your gesture", color = PrimaryText, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-        Text("Draw one continuous shape with one finger. Keep it simple for reliable recognition in the small camera touch zone.", color = SecondaryText)
-        Surface(color = CardSurface, shape = RoundedCornerShape(22.dp)) {
-            Canvas(Modifier.fillMaxWidth().height(230.dp).padding(12.dp).pointerInput(Unit) {
-                detectDragGestures(onDragStart = { points = listOf(it) }, onDrag = { change, _ -> points = points + change.position; change.consume() })
-            }) {
-                drawRoundRect(color = Color(0xFF252B35), style = Stroke(width = 2.dp.toPx()))
-                if (points.size > 1) {
-                    val path = Path().apply { moveTo(points.first().x, points.first().y); points.drop(1).forEach { lineTo(it.x, it.y) } }
-                    drawPath(path, color = Color(0xFFFF8A36), style = Stroke(width = 5.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
-                }
-            }
-        }
-        Text(if (settings.customGesturePath.isBlank()) "No custom gesture saved" else "A custom gesture is saved", color = Muted)
-        OutlinedButton(onClick = { points = emptyList() }, modifier = Modifier.fillMaxWidth()) { Text("Clear drawing") }
-        Card(Modifier.fillMaxWidth().clickable { chooseAction = true }, colors = CardDefaults.cardColors(containerColor = CardSurface)) {
-            Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) { Text("Action for this gesture", color = PrimaryText, fontWeight = FontWeight.Bold); Text(selected?.title ?: "Choose an action", color = Color(0xFFFF9A50)) }
-                Text("›", color = Muted)
-            }
-        }
-        Button(onClick = {
-            if (points.size >= 8) {
-                val minX = points.minOf { it.x }; val maxX = points.maxOf { it.x }; val minY = points.minOf { it.y }; val maxY = points.maxOf { it.y }
-                val w = (maxX - minX).coerceAtLeast(1f); val h = (maxY - minY).coerceAtLeast(1f)
-                val encoded = points.filterIndexed { i, _ -> i % (points.size / 32 + 1) == 0 }.joinToString(";") {
-                    ((it.x - minX) / w).toString() + "," + ((it.y - minY) / h).toString()
-                }
-                if (selectedAction != "none") saveGesture(encoded, selectedAction)
-            }
-        }, modifier = Modifier.fillMaxWidth(), enabled = points.size >= 8 && selectedAction != "none") { Text("Save custom gesture") }
-        if (settings.customGesturePath.isNotBlank()) OutlinedButton(onClick = { clearGesture(); points = emptyList() }, modifier = Modifier.fillMaxWidth()) { Text("Delete saved gesture") }
-        OutlinedButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text("Back") }
-    }
-    if (chooseAction) AlertDialog(onDismissRequest = { chooseAction = false }, title = { Text("Choose gesture action") },
-        text = { Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
-            actionOptions.filter { it.id != "launch_app" }.forEach { option ->
-                Row(Modifier.fillMaxWidth().clickable { selectedAction = option.id; chooseAction = false }.padding(vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(option.icon); Text(option.title, Modifier.weight(1f).padding(start = 10.dp))
-                    RadioButton(selectedAction == option.id, onClick = { selectedAction = option.id; chooseAction = false })
-                }
-            }
-        } }, confirmButton = { TextButton(onClick = { chooseAction = false }) { Text("Close") } })
-}
-
-@Composable
 private fun DiagnosticsScreen(settings: GestureXSettings, onBack: () -> Unit) {
     Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().background(Canvas)
         .verticalScroll(rememberScrollState()).padding(20.dp),
