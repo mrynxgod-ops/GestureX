@@ -4,6 +4,8 @@ import android.accessibilityservice.AccessibilityService
 import android.graphics.PixelFormat
 import android.graphics.Rect
 import android.os.Build
+import android.os.VibrationEffect
+import android.os.Vibrator
 import android.view.GestureDetector
 import android.view.Gravity
 import android.view.MotionEvent
@@ -22,7 +24,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.max
-import kotlin.math.sqrt
 
 /**
  * Creates four small touch strips around (never over) the Android-reported camera cutout.
@@ -34,7 +35,6 @@ class GestureXAccessibilityService : AccessibilityService() {
     private lateinit var windowManager: WindowManager
     private val overlayViews = mutableListOf<View>()
     private val actions = ActionRegistry()
-    @Volatile private var cachedCustomGesturePath: String = ""
 
     override fun onServiceConnected() {
         super.onServiceConnected()
@@ -42,7 +42,6 @@ class GestureXAccessibilityService : AccessibilityService() {
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
         scope.launch {
             settings.settings.collect { state ->
-                cachedCustomGesturePath = state.customGesturePath
                 if (state.overlayEnabled) attachOverlay(state.overlayPosition, state.overlaySize)
                 else removeOverlay()
             }
@@ -111,10 +110,6 @@ class GestureXAccessibilityService : AccessibilityService() {
             override fun onDown(e: MotionEvent) = true
             override fun onSingleTapConfirmed(e: MotionEvent): Boolean { dispatchConfigured("single_tap"); return true }
             override fun onDoubleTap(e: MotionEvent): Boolean { dispatchConfigured("double_tap"); return true }
-            override fun onDoubleTapEvent(e: MotionEvent): Boolean {
-                if (e.actionMasked == MotionEvent.ACTION_UP && e.eventTime - e.downTime >= 450L) dispatchConfigured("double_tap_hold")
-                return true
-            }
             override fun onLongPress(e: MotionEvent) { dispatchConfigured("long_press") }
             override fun onFling(e1: MotionEvent?, e2: MotionEvent, velocityX: Float, velocityY: Float): Boolean {
                 val start = e1 ?: return false
@@ -142,29 +137,13 @@ class GestureXAccessibilityService : AccessibilityService() {
             contentDescription = "GestureX transparent touch target beside camera"
             isClickable = true
             isFocusable = false
-            val customPoints = mutableListOf<Pair<Float, Float>>()
             setOnTouchListener { _, event ->
-                if (event.pointerCount != 1 || event.actionMasked == MotionEvent.ACTION_POINTER_DOWN) {
+                if (event.pointerCount == 1 && event.actionMasked != MotionEvent.ACTION_POINTER_DOWN) {
+                    detector.onTouchEvent(event)
+                } else {
                     val cancel = MotionEvent.obtain(event).apply { action = MotionEvent.ACTION_CANCEL }
                     detector.onTouchEvent(cancel)
                     cancel.recycle()
-                    customPoints.clear()
-                } else {
-                    when (event.actionMasked) {
-                        MotionEvent.ACTION_DOWN -> { customPoints.clear(); customPoints.add(event.x to event.y); detector.onTouchEvent(event) }
-                        MotionEvent.ACTION_MOVE -> { customPoints.add(event.x to event.y); detector.onTouchEvent(event) }
-                        MotionEvent.ACTION_UP -> {
-                            customPoints.add(event.x to event.y)
-                            if (matchesCustomGesture(customPoints)) {
-                                val cancel = MotionEvent.obtain(event).apply { action = MotionEvent.ACTION_CANCEL }
-                                detector.onTouchEvent(cancel)
-                                cancel.recycle()
-                                dispatchConfigured("custom_gesture")
-                            } else detector.onTouchEvent(event)
-                            customPoints.clear()
-                        }
-                        else -> detector.onTouchEvent(event)
-                    }
                 }
                 true
             }
@@ -186,64 +165,6 @@ class GestureXAccessibilityService : AccessibilityService() {
         }
     }
 
-    private fun addGestureStrip(left: Int, top: Int, right: Int, bottom: Int, density: Float) {
-        val screenWidth = resources.displayMetrics.widthPixels
-        val screenHeight = resources.displayMetrics.heightPixels
-        val safeLeft = left.coerceIn(0, screenWidth)
-        val safeTop = top.coerceIn(0, screenHeight)
-        val safeRight = right.coerceIn(0, screenWidth)
-        val safeBottom = bottom.coerceIn(0, screenHeight)
-        val width = safeRight - safeLeft
-        val height = safeBottom - safeTop
-        if (width <= 0 || height <= 0) return
-        val strip = View(this).apply {
-            // Transparent touch-only strip. It is outside the cutout, never on top of the lens.
-            setBackgroundColor(android.graphics.Color.TRANSPARENT)
-            contentDescription = "GestureX touch strip around camera"
-            isClickable = true
-        }
-        val detector = GestureDetector(this, object : GestureDetector.SimpleOnGestureListener() {
-            override fun onDown(e: MotionEvent) = true
-            override fun onSingleTapConfirmed(e: MotionEvent): Boolean {
-                dispatchConfigured("single_tap")
-                return true
-            }
-            override fun onDoubleTap(e: MotionEvent): Boolean {
-                dispatchConfigured("double_tap")
-                return true
-            }
-            override fun onLongPress(e: MotionEvent) {
-                dispatchConfigured("long_press")
-            }
-            override fun onFling(e1: MotionEvent?, e2: MotionEvent, velocityX: Float, velocityY: Float): Boolean {
-                val start = e1 ?: return false
-                if (max(abs(e2.x - start.x), abs(e2.y - start.y)) < 24 * density) return false
-                dispatchConfigured("swipe")
-                return true
-            }
-        })
-        strip.setOnTouchListener { _, event -> detector.onTouchEvent(event); true }
-        val params = WindowManager.LayoutParams(
-            width, height,
-            WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
-                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
-            PixelFormat.TRANSLUCENT
-        ).apply {
-            gravity = Gravity.TOP or Gravity.LEFT
-            x = safeLeft
-            y = safeTop
-            windowAnimations = 0
-        }
-        try {
-            windowManager.addView(strip, params)
-            overlayViews.add(strip)
-        } catch (_: Exception) {
-            // A failed strip is skipped; the remaining strips still stay outside the camera area.
-        }
-    }
-
     private fun findTopCutout(): Rect? {
         if (Build.VERSION.SDK_INT < 30) return null
         return try {
@@ -256,49 +177,6 @@ class GestureXAccessibilityService : AccessibilityService() {
         }
     }
 
-    private fun matchesCustomGesture(points: List<Pair<Float, Float>>): Boolean {
-        if (points.size < 8) return false
-        val saved = cachedCustomGesturePath
-        if (saved.isBlank()) return false
-        val target = saved.split(";").mapNotNull {
-            val parts = it.split(",")
-            if (parts.size != 2) null else runCatching { parts[0].toFloat() to parts[1].toFloat() }.getOrNull()
-        }
-        if (target.size < 4) return false
-        fun normalize(input: List<Pair<Float, Float>>): List<Pair<Float, Float>> {
-            val minX = input.minOf { it.first }; val maxX = input.maxOf { it.first }
-            val minY = input.minOf { it.second }; val maxY = input.maxOf { it.second }
-            val w = (maxX - minX).coerceAtLeast(1f); val h = (maxY - minY).coerceAtLeast(1f)
-            return input.map { ((it.first-minX)/w) to ((it.second-minY)/h) }
-        }
-        fun resample(input: List<Pair<Float, Float>>, count: Int): List<Pair<Float, Float>> {
-            val path = normalize(input)
-            val lengths = mutableListOf(0f)
-            for (i in 1 until path.size) {
-                val dx = path[i].first-path[i-1].first; val dy = path[i].second-path[i-1].second
-                lengths.add(lengths.last() + sqrt(dx*dx+dy*dy))
-            }
-            val total = lengths.last()
-            if (total < 0.12f) return emptyList()
-            return (0 until count).map { n ->
-                val wanted = total * n / (count - 1)
-                val idx = (1 until lengths.size).firstOrNull { lengths[it] >= wanted } ?: (lengths.size-1)
-                val before = (idx-1).coerceAtLeast(0)
-                val span = (lengths[idx]-lengths[before]).coerceAtLeast(0.0001f)
-                val t = ((wanted-lengths[before])/span).coerceIn(0f,1f)
-                (path[before].first+(path[idx].first-path[before].first)*t) to
-                    (path[before].second+(path[idx].second-path[before].second)*t)
-            }
-        }
-        val a = resample(points, 16); val b = resample(target, 16)
-        if (a.isEmpty() || b.isEmpty()) return false
-        val error = a.indices.map { i ->
-            val dx = a[i].first-b[i].first; val dy = a[i].second-b[i].second
-            sqrt(dx*dx+dy*dy)
-        }.average()
-        return error < 0.28
-    }
-
     private fun dispatchConfigured(gesture: String) {
         scope.launch {
             val current = settings.settings.first()
@@ -307,8 +185,14 @@ class GestureXAccessibilityService : AccessibilityService() {
                 "double_tap" -> current.doubleTapAction
                 "long_press" -> current.longPressAction
                 "swipe" -> current.swipeAction
-                "custom_gesture" -> current.customGestureAction
                 else -> "none"
+            }
+            if (current.hapticFeedback && actionId != "none") {
+                runCatching {
+                    val vibrator = getSystemService(VIBRATOR_SERVICE) as Vibrator
+                    if (Build.VERSION.SDK_INT >= 26) vibrator.vibrate(VibrationEffect.createOneShot(35, VibrationEffect.DEFAULT_AMPLITUDE))
+                    else @Suppress("DEPRECATION") vibrator.vibrate(35)
+                }
             }
             val result = actions.execute(this@GestureXAccessibilityService, actionId, this@GestureXAccessibilityService)
             if (result !is ActionResult.Success) {
