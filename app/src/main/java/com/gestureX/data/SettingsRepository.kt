@@ -17,8 +17,7 @@ data class GestureXSettings(
     val doubleTapAction: String = "open_settings",
     val longPressAction: String = "open_settings",
     val swipeAction: String = "quick_settings",
-    val customGesturePath: String = "",
-    val customGestureAction: String = "none",
+    val hapticFeedback: Boolean = true,
     val overlayPosition: String = "auto",
     val overlaySize: String = "auto"
 )
@@ -31,8 +30,7 @@ class SettingsRepository(private val context: Context) {
         val doubleTapAction = stringPreferencesKey("double_tap_action")
         val longPressAction = stringPreferencesKey("long_press_action")
         val swipeAction = stringPreferencesKey("swipe_action")
-        val customGesturePath = stringPreferencesKey("custom_gesture_path")
-        val customGestureAction = stringPreferencesKey("custom_gesture_action")
+        val hapticFeedback = booleanPreferencesKey("haptic_feedback")
         val overlayPosition = stringPreferencesKey("overlay_position")
         val overlaySize = stringPreferencesKey("overlay_size")
     }
@@ -44,8 +42,7 @@ class SettingsRepository(private val context: Context) {
             doubleTapAction = p[Keys.doubleTapAction] ?: "open_settings",
             longPressAction = p[Keys.longPressAction] ?: "open_settings",
             swipeAction = p[Keys.swipeAction] ?: "quick_settings",
-            customGesturePath = p[Keys.customGesturePath] ?: "",
-            customGestureAction = p[Keys.customGestureAction] ?: "none",
+            hapticFeedback = p[Keys.hapticFeedback] ?: true,
             overlayPosition = p[Keys.overlayPosition] ?: "auto",
             overlaySize = p[Keys.overlaySize] ?: "auto"
         )
@@ -62,18 +59,7 @@ class SettingsRepository(private val context: Context) {
         }
         context.settingsStore.edit { it[key] = actionId }
     }
-    suspend fun saveCustomGesture(path: String, actionId: String) {
-        context.settingsStore.edit {
-            it[Keys.customGesturePath] = path
-            it[Keys.customGestureAction] = actionId
-        }
-    }
-    suspend fun clearCustomGesture() {
-        context.settingsStore.edit {
-            it[Keys.customGesturePath] = ""
-            it[Keys.customGestureAction] = "none"
-        }
-    }
+    suspend fun setHapticFeedback(enabled: Boolean) { context.settingsStore.edit { it[Keys.hapticFeedback] = enabled } }
     suspend fun setOverlayPosition(value: String) { context.settingsStore.edit { it[Keys.overlayPosition] = value } }
     suspend fun setOverlaySize(value: String) { context.settingsStore.edit { it[Keys.overlaySize] = value } }
 }
