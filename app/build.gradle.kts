@@ -9,15 +9,29 @@ android {
             minorApiLevel = 1
         }
     }
+    signingConfigs {
+        create("release") {
+            storeFile = file(System.getenv("GESTUREX_KEYSTORE_FILE") ?: "release-keystore.jks")
+            storePassword = System.getenv("GESTUREX_KEYSTORE_PASSWORD")
+            keyAlias = System.getenv("GESTUREX_KEY_ALIAS")
+            keyPassword = System.getenv("GESTUREX_KEY_PASSWORD")
+        }
+    }
     defaultConfig {
         applicationId = "com.gestureX"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = providers.gradleProperty("appVersionCode").orElse("1").get().toInt()
+        versionName = providers.gradleProperty("appVersionName").orElse("0.1.0").get()
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
-    buildTypes {\n        release {\n            signingConfig = signingConfigs.getByName("release")\n            isMinifyEnabled = false\n        }\n    }\n    buildFeatures { compose = true }
+    buildTypes {
+        release {
+            signingConfig = signingConfigs.getByName("release")
+            isMinifyEnabled = false
+        }
+    }
+    buildFeatures { compose = true }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
