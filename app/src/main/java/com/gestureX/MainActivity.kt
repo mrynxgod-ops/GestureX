@@ -1,11 +1,15 @@
 package com.gestureX
 
 import android.content.Intent
+import android.Manifest
+import android.widget.Toast
 import android.os.Bundle
 import android.graphics.Color as AndroidColor
 import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.slideInVertically
@@ -215,6 +219,9 @@ private fun DashboardScreen(
     LaunchedEffect(Unit) { delay(120); contentVisible = true }
     var showPosition by remember { mutableStateOf(false) }
     var showSize by remember { mutableStateOf(false) }
+    val cameraPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        Toast.makeText(context = LocalContext.current, text = if (granted) "Camera permission enabled for flashlight." else "Camera permission is needed for the flashlight shortcut.", duration = Toast.LENGTH_SHORT).show()
+    }
     AnimatedVisibility(visible = contentVisible, enter = fadeIn(tween(520)) + slideInVertically(initialOffsetY = { it / 12 }, animationSpec = tween(520, easing = FastOutSlowInEasing))) {
     Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().background(Canvas).verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)) {
