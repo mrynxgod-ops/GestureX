@@ -85,41 +85,119 @@ class GestureXAccessibilityService : AccessibilityService() {
         }
         val gap = (2 * density).toInt()       // minimal gap from the camera edge
         val thickness = (ringDp * density).toInt()
-        val outerLeft = (target.left - gap - thickness).coerceAtLeast(0)
-        val outerRight = (target.right + gap + thickness).coerceAtMost(screenWidth)
-        val innerTop = target.top.coerceAtLeast(0)
-        val innerBottom = target.bottom.coerceAtLeast(innerTop + 1)
-
-        val aspect = target.width().toFloat() / target.height().coerceAtLeast(1)
-        if (aspect in 0.72f..1.38f) {
-            // Punch-hole: 8 compact pads positioned around an ellipse, not a large square.
-            val cx = target.exactCenterX()
-            val cy = target.exactCenterY()
-            val rx = target.width() / 2f + gap + thickness / 2f
-            val ry = target.height() / 2f + gap + thickness / 2f
-            val pad = thickness.coerceAtLeast((5 * density).toInt())
-            for (i in 0 until 8) {
-                val angle = Math.toRadians(i * 45.0)
-                val x = (cx + kotlin.math.cos(angle) * rx).toInt()
-                val y = (cy + kotlin.math.sin(angle) * ry).toInt()
-                addGestureStrip(x - pad / 2, y - pad / 2, x + (pad + 1) / 2, y + (pad + 1) / 2, density)
-            }
-        } else {
-            // Waterdrop / notch: slim touch pads immediately outside the reported cutout bounds.
-            val horizontalPad = (target.width() * 0.62f).toInt().coerceAtLeast(thickness)
-            val centerX = target.centerX()
-            addGestureStrip(centerX - horizontalPad / 2, (target.top - gap - thickness).coerceAtLeast(0),
-                centerX + horizontalPad / 2, (target.top - gap).coerceAtLeast(0), density)
-            addGestureStrip(centerX - horizontalPad / 2, target.bottom + gap,
-                centerX + horizontalPad / 2, target.bottom + gap + thickness, density)
-            addGestureStrip((target.left - gap - thickness).coerceAtLeast(0), target.top + thickness,
-                (target.left - gap).coerceAtLeast(0), target.bottom - thickness, density)
-            addGestureStrip(target.right + gap, target.top + thickness,
-                (target.right + gap + thickness).coerceAtMost(screenWidth), target.bottom - thickness, density)
-        }
+        val isRoundPunchHole = target.width().toFloat() / target.height().coerceAtLeast(1) in 0.72f..1.38f
+        addCameraGestureOverlay(target, isRoundPunchHole, gap, thickness, screenWidth, density)
 
         if (overlayViews.isEmpty()) {
             Toast.makeText(this, "GestureX could not place the camera touch zone.", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    /**
+     * One continuous transparent overlay handles the whole halo. This avoids missed taps and
+     * broken swipes caused by separate tiny touch windows around the camera.
+     */
+    private fun addCameraGestureOverlay(
+        target: Rect,
+        round: Boolean,
+        gap: Int,
+        thickness: Int,
+        screenWidth: Int,
+        density: Float
+    ) {
+        val screenHeight = resources.displayMetrics.heightPixels
+        val left = (target.left - gap - thickness).coerceAtLeast(0)
+        val top = (target.top - gap - thickness).coerceAtLeast(0)
+        val right = (target.right + gap + thickness).coerceAtMost(screenWidth)
+        val bottom = (target.bottom + gap + thickness).coerceAtMost(screenHeight)
+        val width = right - left
+        val height = bottom - top
+        if (width <= 0 || height <= 0) return
+
+        val inner = Rect(
+            target.left - gap - left,
+            target.top - gap - top,
+            target.right + gap - left,
+            target.bottom + gap - top
+        )
+        val detector = GestureDetector(this, object : GestureDetector.SimpleOnGestureListener() {
+            override fun onDown(e: MotionEvent) = true
+            override fun onSingleTapConfirmed(e: MotionEvent): Boolean {
+                dispatchConfigured("single_tap")
+                return true
+            }
+            override fun onDoubleTap(e: MotionEvent): Boolean {
+                dispatchConfigured("double_tap")
+                return true
+            }
+            override fun onLongPress(e: MotionEvent) {
+                dispatchConfigured("long_press")
+            }
+            override fun onFling(e1: MotionEvent?, e2: MotionEvent, velocityX: Float, velocityY: Float): Boolean {
+                val start = e1 ?: return false
+                if (max(abs(e2.x - start.x), abs(e2.y - start.y)) < 18 * density) return false
+                dispatchConfigured("swipe")
+                return true
+            }
+        })
+        val overlay = View(this).apply {
+            setBackgroundColor(android.graphics.Color.TRANSPARENT)
+            contentDescription = "GestureX camera halo touch area"
+            var tracking = false
+            setOnTouchListener { _, event ->
+                if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+                    val x = event.x
+                    val y = event.y
+                    val insideOuter = x >= 0 && x <= width && y >= 0 && y <= height
+                    val inInner = inner.contains(x.toInt(), y.toInt())
+                    val inRing = if (round) {
+                        val cx = inner.exactCenterX()
+                        val cy = inner.exactCenterY()
+                        val innerRx = inner.width() / 2f
+                        val innerRy = inner.height() / 2f
+                        val outerRx = innerRx + thickness
+                        val outerRy = innerRy + thickness
+                        val dx = (x - cx) / outerRx
+                        val dy = (y - cy) / outerRy
+                        val inOuterEllipse = dx * dx + dy * dy <= 1f
+                        val ix = (x - cx) / innerRx.coerceAtLeast(1f)
+                        val iy = (y - cy) / innerRy.coerceAtLeast(1f)
+                        val inInnerEllipse = ix * ix + iy * iy <= 1f
+                        inOuterEllipse && !inInnerEllipse
+                    } else {
+                        val inOuterRect = x >= inner.left - thickness && x <= inner.right + thickness &&
+                            y >= inner.top - thickness && y <= inner.bottom + thickness
+                        inOuterRect && !inInner && insideOuter
+                    }
+                    tracking = inRing
+                    if (!tracking) return@setOnTouchListener false
+                }
+                if (!tracking) return@setOnTouchListener false
+                detector.onTouchEvent(event)
+                if (event.actionMasked == MotionEvent.ACTION_UP || event.actionMasked == MotionEvent.ACTION_CANCEL) {
+                    tracking = false
+                }
+                true
+            }
+        }
+        val params = WindowManager.LayoutParams(
+            width, height,
+            WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+            PixelFormat.TRANSLUCENT
+        ).apply {
+            gravity = Gravity.TOP or Gravity.LEFT
+            x = left
+            y = top
+            windowAnimations = 0
+        }
+        try {
+            windowManager.addView(overlay, params)
+            overlayViews.add(overlay)
+        } catch (_: Exception) {
+            // The app remains usable if Android rejects the overlay.
         }
     }
 
