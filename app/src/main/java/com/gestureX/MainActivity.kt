@@ -502,8 +502,17 @@ private fun DiagnosticsScreen(settings: GestureXSettings, onBack: () -> Unit) {
             Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 DiagnosticRow("Single tap", settings.singleTapAction)
                 DiagnosticRow("Double tap", settings.doubleTapAction)
+                DiagnosticRow("Triple tap", settings.tripleTapAction)
                 DiagnosticRow("Long press", settings.longPressAction)
-                DiagnosticRow("Swipe", settings.swipeAction)
+                DiagnosticRow("Double tap + hold", settings.doubleTapHoldAction)
+                DiagnosticRow("Swipe up", settings.swipeUpAction)
+                DiagnosticRow("Swipe down", settings.swipeDownAction)
+                DiagnosticRow("Swipe left", settings.swipeLeftAction)
+                DiagnosticRow("Swipe right", settings.swipeRightAction)
+                DiagnosticRow("Swipe up-left", settings.swipeUpLeftAction)
+                DiagnosticRow("Swipe up-right", settings.swipeUpRightAction)
+                DiagnosticRow("Swipe down-left", settings.swipeDownLeftAction)
+                DiagnosticRow("Swipe down-right", settings.swipeDownRightAction)
             }
         }
         Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFF21170F))) {
