@@ -16,7 +16,8 @@ import android.provider.MediaStore
 import android.provider.Settings
 import android.view.KeyEvent
 
-class ActionRegistry {\n    companion object { private val torchState = mutableMapOf<String, Boolean>() }
+class ActionRegistry {
+    companion object { private val torchState = mutableMapOf<String, Boolean>() }
     val actions = listOf(
         ActionDefinition("launch_app", "Choose an app", "Select any installed app to launch."),
         ActionDefinition("open_camera", "Open camera", "Launch the default camera."),
@@ -78,7 +79,25 @@ class ActionRegistry {\n    companion object { private val torchState = mutableM
                     )
                     ActionResult.Success
                 }
-                "music_next", "music_previous" -> {\n                    val audio = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager\n                    val key = if (actionId == "music_next") KeyEvent.KEYCODE_MEDIA_NEXT else KeyEvent.KEYCODE_MEDIA_PREVIOUS\n                    audio.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, key))\n                    audio.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_UP, key))\n                    ActionResult.Success\n                }\n                "flashlight" -> {\n                    if (context.checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) return ActionResult.Unsupported("Grant Camera permission to GestureX from Android App permissions, then try again.")\n                    val manager = context.getSystemService(Context.CAMERA_SERVICE) as CameraManager\n                    val id = manager.cameraIdList.firstOrNull { manager.getCameraCharacteristics(it).get(android.hardware.camera2.CameraCharacteristics.FLASH_INFO_AVAILABLE) == true }\n                        ?: return ActionResult.Unsupported("No rear flashlight was found on this device.")\n                    val enabled = runCatching { manager.getCameraCharacteristics(id).get(android.hardware.camera2.CameraCharacteristics.FLASH_INFO_AVAILABLE) == true }.getOrDefault(false)\n                    val current = torchState[id] ?: false\n                    manager.setTorchMode(id, !current)\n                    torchState[id] = !current\n                    ActionResult.Success\n                }\n                "media_play_pause" -> {
+                "music_next", "music_previous" -> {
+                    val audio = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+                    val key = if (actionId == "music_next") KeyEvent.KEYCODE_MEDIA_NEXT else KeyEvent.KEYCODE_MEDIA_PREVIOUS
+                    audio.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, key))
+                    audio.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_UP, key))
+                    ActionResult.Success
+                }
+                "flashlight" -> {
+                    if (context.checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) return ActionResult.Unsupported("Grant Camera permission to GestureX from Android App permissions, then try again.")
+                    val manager = context.getSystemService(Context.CAMERA_SERVICE) as CameraManager
+                    val id = manager.cameraIdList.firstOrNull { manager.getCameraCharacteristics(it).get(android.hardware.camera2.CameraCharacteristics.FLASH_INFO_AVAILABLE) == true }
+                        ?: return ActionResult.Unsupported("No rear flashlight was found on this device.")
+                    val enabled = runCatching { manager.getCameraCharacteristics(id).get(android.hardware.camera2.CameraCharacteristics.FLASH_INFO_AVAILABLE) == true }.getOrDefault(false)
+                    val current = torchState[id] ?: false
+                    manager.setTorchMode(id, !current)
+                    torchState[id] = !current
+                    ActionResult.Success
+                }
+                "media_play_pause" -> {
                     val audio = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
                     audio.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE))
                     audio.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE))
@@ -127,7 +146,29 @@ class ActionRegistry {\n    companion object { private val torchState = mutableM
         }
     }
 
-    private fun launch(context: Context, intent: Intent): ActionResult {\n        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)\n        if (intent.resolveActivity(context.packageManager) == null) return ActionResult.Unsupported("No compatible app is installed for this action.")\n        context.startActivity(intent)\n        return ActionResult.Success\n    }\n\n    private fun scrollToTop(service: AccessibilityService?): ActionResult {\n        if (service == null) return ActionResult.Unsupported("Enable GestureX Accessibility service first.")\n        val root = service.rootInActiveWindow ?: return ActionResult.Unsupported("The current app does not expose a scrollable page.")\n        fun find(node: android.view.accessibility.AccessibilityNodeInfo): android.view.accessibility.AccessibilityNodeInfo? {\n            if (node.isScrollable) return android.view.accessibility.AccessibilityNodeInfo.obtain(node)\n            for (i in 0 until node.childCount) { val child = node.getChild(i) ?: continue; val found = find(child); if (found != null) return found }\n            return null\n        }\n        val target = find(root) ?: return ActionResult.Unsupported("No scrollable area was found on this screen.")\n        return try {\n            val ok = if (Build.VERSION.SDK_INT >= 23) target.performAction(android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_TO_POSITION.id, android.os.Bundle().apply { putInt(android.view.accessibility.AccessibilityNodeInfo.ACTION_ARGUMENT_ROW_INT, 0); putInt(android.view.accessibility.AccessibilityNodeInfo.ACTION_ARGUMENT_COLUMN_INT, 0) }) else false\n            if (ok) ActionResult.Success else if (target.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD)) ActionResult.Success else ActionResult.Unsupported("This app does not support scrolling to the top.")\n        } finally { target.recycle(); root.recycle() }\n    }\n\n    private fun global(service: AccessibilityService?, action: Int): ActionResult {
+    private fun launch(context: Context, intent: Intent): ActionResult {
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        if (intent.resolveActivity(context.packageManager) == null) return ActionResult.Unsupported("No compatible app is installed for this action.")
+        context.startActivity(intent)
+        return ActionResult.Success
+    }
+
+    private fun scrollToTop(service: AccessibilityService?): ActionResult {
+        if (service == null) return ActionResult.Unsupported("Enable GestureX Accessibility service first.")
+        val root = service.rootInActiveWindow ?: return ActionResult.Unsupported("The current app does not expose a scrollable page.")
+        fun find(node: android.view.accessibility.AccessibilityNodeInfo): android.view.accessibility.AccessibilityNodeInfo? {
+            if (node.isScrollable) return android.view.accessibility.AccessibilityNodeInfo.obtain(node)
+            for (i in 0 until node.childCount) { val child = node.getChild(i) ?: continue; val found = find(child); if (found != null) return found }
+            return null
+        }
+        val target = find(root) ?: return ActionResult.Unsupported("No scrollable area was found on this screen.")
+        return try {
+            val ok = if (Build.VERSION.SDK_INT >= 23) target.performAction(android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_TO_POSITION.id, android.os.Bundle().apply { putInt(android.view.accessibility.AccessibilityNodeInfo.ACTION_ARGUMENT_ROW_INT, 0); putInt(android.view.accessibility.AccessibilityNodeInfo.ACTION_ARGUMENT_COLUMN_INT, 0) }) else false
+            if (ok) ActionResult.Success else if (target.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD)) ActionResult.Success else ActionResult.Unsupported("This app does not support scrolling to the top.")
+        } finally { target.recycle(); root.recycle() }
+    }
+
+    private fun global(service: AccessibilityService?, action: Int): ActionResult {
         if (service == null) return ActionResult.Unsupported("Enable the GestureX Accessibility service first.")
         return if (service.performGlobalAction(action)) ActionResult.Success
         else ActionResult.Failed("Android did not perform this system action.")
