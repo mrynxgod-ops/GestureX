@@ -91,7 +91,6 @@ class ActionRegistry {
                     val manager = context.getSystemService(Context.CAMERA_SERVICE) as CameraManager
                     val id = manager.cameraIdList.firstOrNull { manager.getCameraCharacteristics(it).get(android.hardware.camera2.CameraCharacteristics.FLASH_INFO_AVAILABLE) == true }
                         ?: return ActionResult.Unsupported("No rear flashlight was found on this device.")
-                    val enabled = runCatching { manager.getCameraCharacteristics(id).get(android.hardware.camera2.CameraCharacteristics.FLASH_INFO_AVAILABLE) == true }.getOrDefault(false)
                     val current = torchState[id] ?: false
                     manager.setTorchMode(id, !current)
                     torchState[id] = !current
@@ -115,6 +114,17 @@ class ActionRegistry {
                     else ActionResult.Unsupported("Screenshot requires Android 9 or newer.")
                 "lock_screen" -> if (Build.VERSION.SDK_INT >= 28) global(service, AccessibilityService.GLOBAL_ACTION_LOCK_SCREEN)
                     else ActionResult.Unsupported("Lock screen requires Android 9 or newer.")
+                "scroll_top" -> scrollToTop(service)
+                "record_video" -> launch(context, Intent(MediaStore.ACTION_VIDEO_CAPTURE))
+                "record_audio" -> launch(context, Intent(MediaStore.Audio.Media.RECORD_SOUND_ACTION))
+                "screen_rotation" -> launch(context, Intent(Settings.ACTION_DISPLAY_SETTINGS))
+                "dnd_settings" -> launch(context, if (Build.VERSION.SDK_INT >= 24) Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS) else Intent(Settings.ACTION_SOUND_SETTINGS))
+                "brightness" -> launch(context, Intent(Settings.ACTION_DISPLAY_SETTINGS))
+                "ringer_mode" -> launch(context, Intent(Settings.ACTION_SOUND_SETTINGS))
+                "qr_scanner" -> {
+                    val scanIntent = Intent("com.google.zxing.client.android.SCAN")
+                    launch(context, scanIntent)
+                }
                 else -> {
                     val intent = when (actionId) {
                         "open_camera" -> Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA)
