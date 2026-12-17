@@ -31,6 +31,11 @@ class ActionRegistry {
         ActionDefinition("volume_up", "Volume up", "Increase media volume."),
         ActionDefinition("volume_down", "Volume down", "Decrease media volume."),
         ActionDefinition("media_play_pause", "Play / pause media", "Toggle music or video playback."),
+        ActionDefinition("open_wifi", "Wi-Fi settings", "Open Wi-Fi controls."),
+        ActionDefinition("open_bluetooth", "Bluetooth settings", "Open Bluetooth controls."),
+        ActionDefinition("open_display", "Display settings", "Open brightness and display settings."),
+        ActionDefinition("power_dialog", "Power menu", "Open Android power options."),
+        ActionDefinition("split_screen", "Split screen", "Toggle split-screen mode where supported."),
         ActionDefinition("none", "Do nothing", "Disable this gesture.")
     )
 
@@ -67,6 +72,9 @@ class ActionRegistry {
                 "open_recents" -> global(service, AccessibilityService.GLOBAL_ACTION_RECENTS)
                 "notifications" -> global(service, AccessibilityService.GLOBAL_ACTION_NOTIFICATIONS)
                 "quick_settings" -> global(service, AccessibilityService.GLOBAL_ACTION_QUICK_SETTINGS)
+                "power_dialog" -> global(service, AccessibilityService.GLOBAL_ACTION_POWER_DIALOG)
+                "split_screen" -> if (Build.VERSION.SDK_INT >= 24) global(service, AccessibilityService.GLOBAL_ACTION_TOGGLE_SPLIT_SCREEN)
+                    else ActionResult.Unsupported("Split screen requires Android 7 or newer.")
                 "screenshot" -> if (Build.VERSION.SDK_INT >= 28) global(service, AccessibilityService.GLOBAL_ACTION_TAKE_SCREENSHOT)
                     else ActionResult.Unsupported("Screenshot requires Android 9 or newer.")
                 "lock_screen" -> if (Build.VERSION.SDK_INT >= 28) global(service, AccessibilityService.GLOBAL_ACTION_LOCK_SCREEN)
@@ -75,6 +83,9 @@ class ActionRegistry {
                     val intent = when (actionId) {
                         "open_camera" -> Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA)
                         "open_settings" -> Intent(Settings.ACTION_SETTINGS)
+                        "open_wifi" -> Intent(Settings.ACTION_WIFI_SETTINGS)
+                        "open_bluetooth" -> Intent(Settings.ACTION_BLUETOOTH_SETTINGS)
+                        "open_display" -> Intent(Settings.ACTION_DISPLAY_SETTINGS)
                         "open_calculator" -> {
                             val calculator = context.packageManager.queryIntentActivities(
                                 Intent(Intent.ACTION_MAIN).addCategory("android.intent.category.APP_CALCULATOR"), 0
