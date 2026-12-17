@@ -2,9 +2,19 @@ package com.gestureX
 
 import android.content.Intent
 import android.os.Bundle
+import android.graphics.Color as AndroidColor
 import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.RepeatMode
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -17,6 +27,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -30,8 +41,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.gestureX.data.GestureXSettings
 import com.gestureX.data.SettingsRepository
-import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 private val Ink = Color(0xFF141414)
@@ -76,12 +86,16 @@ private val actionOptions = listOf(
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        window.statusBarColor = AndroidColor.rgb(8, 9, 11)
+        window.navigationBarColor = AndroidColor.rgb(8, 9, 11)
+        @Suppress("DEPRECATION")
+        window.decorView.systemUiVisibility = 0
         setContent { GestureXTheme { GestureXNavigation() } }
     }
 }
 
 class GestureXViewModel(private val repository: SettingsRepository) : ViewModel() {
-    val settings = repository.settings.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), GestureXSettings())
+    val settings = repository.settings
     fun setEnabled(enabled: Boolean) = viewModelScope.launch { repository.setOverlayEnabled(enabled) }
     fun finishOnboarding() = viewModelScope.launch { repository.setOnboardingComplete(true) }
     fun setAction(gesture: String, action: String) = viewModelScope.launch { repository.setGestureAction(gesture, action) }
@@ -116,8 +130,12 @@ private fun GestureXNavigation() {
     val vm: GestureXViewModel = viewModel(factory = remember {
         GestureXViewModelFactory(SettingsRepository(context.applicationContext))
     })
-    val settings by vm.settings.collectAsState()
-    val start = if (settings.onboardingComplete) "home" else "welcome"
+    val settings by vm.settings.collectAsState(initial = null)
+    var splashVisible by remember { mutableStateOf(true) }
+    LaunchedEffect(Unit) { delay(950); splashVisible = false }
+    if (splashVisible || settings == null) { LaunchSplash(); return }
+    val loadedSettings = settings ?: GestureXSettings()
+    val start = if (loadedSettings.onboardingComplete) "home" else "welcome"
     NavHost(navController = nav, startDestination = start) {
         composable("welcome") {
             WelcomeScreen {
@@ -126,20 +144,23 @@ private fun GestureXNavigation() {
             }
         }
         composable("home") {
-            DashboardScreen(settings, vm::setEnabled,
+            DashboardScreen(loadedSettings, vm::setEnabled,
                 { context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) },
                 { nav.navigate("mappings") }, { nav.navigate("diagnostics") },
                 vm::setPosition, vm::setSize)
         }
-        composable("mappings") { MappingScreen(settings, vm::setAction) { nav.popBackStack() } }
-        composable("diagnostics") { DiagnosticsScreen(settings) { nav.popBackStack() } }
+        composable("mappings") { MappingScreen(loadedSettings, vm::setAction) { nav.popBackStack() } }
+        composable("diagnostics") { DiagnosticsScreen(loadedSettings) { nav.popBackStack() } }
     }
 }
 
 @Composable
 private fun WelcomeScreen(onContinue: () -> Unit) {
+    var entered by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { delay(100); entered = true }
     Box(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().background(Brush.linearGradient(listOf(Ink, Color(0xFF26150C)))).padding(26.dp)) {
-        Column(Modifier.align(Alignment.Center), verticalArrangement = Arrangement.spacedBy(18.dp)) {
+        AnimatedVisibility(visible = entered, enter = fadeIn(tween(650)) + slideInVertically(initialOffsetY = { it / 5 }, animationSpec = tween(650, easing = FastOutSlowInEasing)), modifier = Modifier.align(Alignment.Center)) {
+        Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
             Text("GESTUREX", color = Color(0xFFBFC8FF), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
             Text("Your camera.\nYour shortcuts.", color = Color.White, style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.ExtraBold)
             Text("Turn the camera cutout area into a smart gesture controller. You decide what every tap, hold or swipe does.", color = Color(0xFFD9DDF0))
@@ -150,6 +171,24 @@ private fun WelcomeScreen(onContinue: () -> Unit) {
                 }
             }
             Button(onClick = onContinue, modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp), shape = RoundedCornerShape(16.dp)) { Text("Let's get started") }
+        }
+        }
+    }
+}
+
+@Composable
+private fun LaunchSplash() {
+    val pulse = rememberInfiniteTransition(label = "splash-pulse").animateFloat(
+        initialValue = 0.84f, targetValue = 1.08f,
+        animationSpec = infiniteRepeatable(tween(850), RepeatMode.Reverse), label = "pulse"
+    )
+    Box(Modifier.fillMaxSize().background(Brush.radialGradient(listOf(Color(0xFF321707), Canvas, Canvas))), contentAlignment = Alignment.Center) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Surface(modifier = Modifier.size(94.dp).graphicsLayer { scaleX = pulse.value; scaleY = pulse.value }, color = Color(0xFFFF6A00).copy(alpha = .13f), shape = CircleShape) {
+                Box(contentAlignment = Alignment.Center) { Text("GX", color = Color(0xFFFF7A1A), style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Black) }
+            }
+            Text("GESTUREX", color = Color.White, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)
+            Text("SMART CAMERA SHORTCUTS", color = Color(0xFFFFA15A), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
         }
     }
 }
@@ -211,7 +250,7 @@ private fun DashboardScreen(
 @Composable
 private fun ActionRow(title: String, subtitle: String, icon: String, onClick: () -> Unit) {
     Card(Modifier.fillMaxWidth().clickable(onClick = onClick), shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = Color(0xFF191919))) {
+        colors = CardDefaults.cardColors(containerColor = CardSurface, contentColor = PrimaryText)) {
         Row(Modifier.padding(17.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             Surface(color = Color(0xFF123346), shape = RoundedCornerShape(14.dp)) { Text(icon, Modifier.padding(12.dp), color = Indigo) }
             Column(Modifier.weight(1f)) {
@@ -225,7 +264,7 @@ private fun ActionRow(title: String, subtitle: String, icon: String, onClick: ()
 
 @Composable
 private fun SettingRow(title: String, value: String, icon: String, onClick: () -> Unit) {
-    Card(Modifier.fillMaxWidth().clickable(onClick = onClick), shape = RoundedCornerShape(18.dp)) {
+    Card(Modifier.fillMaxWidth().clickable(onClick = onClick), shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = CardSurface, contentColor = PrimaryText)) {
         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(icon, color = Indigo, style = MaterialTheme.typography.titleLarge)
             Column(Modifier.weight(1f).padding(start = 12.dp)) {
