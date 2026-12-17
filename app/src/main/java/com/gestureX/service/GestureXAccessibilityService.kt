@@ -22,6 +22,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.max
+import kotlin.math.atan2
 
 /**
  * Creates four small touch strips around (never over) the Android-reported camera cutout.
@@ -108,11 +109,28 @@ class GestureXAccessibilityService : AccessibilityService() {
             override fun onDown(e: MotionEvent) = true
             override fun onSingleTapConfirmed(e: MotionEvent): Boolean { dispatchConfigured("single_tap"); return true }
             override fun onDoubleTap(e: MotionEvent): Boolean { dispatchConfigured("double_tap"); return true }
+            override fun onDoubleTapEvent(e: MotionEvent): Boolean {
+                if (e.actionMasked == MotionEvent.ACTION_UP && e.eventTime - e.downTime >= 450L) dispatchConfigured("double_tap_hold")
+                return true
+            }
             override fun onLongPress(e: MotionEvent) { dispatchConfigured("long_press") }
             override fun onFling(e1: MotionEvent?, e2: MotionEvent, velocityX: Float, velocityY: Float): Boolean {
                 val start = e1 ?: return false
-                if (max(abs(e2.x - start.x), abs(e2.y - start.y)) < 18 * density) return false
-                dispatchConfigured("swipe"); return true
+                val dx = e2.x - start.x
+                val dy = e2.y - start.y
+                if (max(abs(dx), abs(dy)) < 18 * density) return false
+                val direction = when {
+                    abs(dx) > abs(dy) * 0.55f && abs(dy) > abs(dx) * 0.55f && dx < 0 && dy < 0 -> "swipe_up_left"
+                    abs(dx) > abs(dy) * 0.55f && abs(dy) > abs(dx) * 0.55f && dx > 0 && dy < 0 -> "swipe_up_right"
+                    abs(dx) > abs(dy) * 0.55f && abs(dy) > abs(dx) * 0.55f && dx < 0 && dy > 0 -> "swipe_down_left"
+                    abs(dx) > abs(dy) * 0.55f && abs(dy) > abs(dx) * 0.55f && dx > 0 && dy > 0 -> "swipe_down_right"
+                    abs(dx) > abs(dy) && dx < 0 -> "swipe_left"
+                    abs(dx) > abs(dy) -> "swipe_right"
+                    dy < 0 -> "swipe_up"
+                    else -> "swipe_down"
+                }
+                dispatchConfigured(direction)
+                return true
             }
         })
         val touchTarget = View(this).apply {
@@ -120,7 +138,14 @@ class GestureXAccessibilityService : AccessibilityService() {
             contentDescription = "GestureX transparent touch target beside camera"
             isClickable = true
             isFocusable = false
-            setOnTouchListener { _, event -> detector.onTouchEvent(event); true }
+            setOnTouchListener { _, event ->
+                if (event.pointerCount == 1 && event.actionMasked != MotionEvent.ACTION_POINTER_DOWN) {
+                    detector.onTouchEvent(event)
+                } else {
+                    detector.onTouchEvent(MotionEvent.obtain(event).apply { action = MotionEvent.ACTION_CANCEL })
+                }
+                true
+            }
         }
         val params = WindowManager.LayoutParams(width, height, WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
@@ -216,7 +241,15 @@ class GestureXAccessibilityService : AccessibilityService() {
                 "single_tap" -> current.singleTapAction
                 "double_tap" -> current.doubleTapAction
                 "long_press" -> current.longPressAction
-                "swipe" -> current.swipeAction
+                "double_tap_hold" -> current.doubleTapHoldAction
+                "swipe_up" -> current.swipeUpAction
+                "swipe_down" -> current.swipeDownAction
+                "swipe_left" -> current.swipeLeftAction
+                "swipe_right" -> current.swipeRightAction
+                "swipe_up_left" -> current.swipeUpLeftAction
+                "swipe_up_right" -> current.swipeUpRightAction
+                "swipe_down_left" -> current.swipeDownLeftAction
+                "swipe_down_right" -> current.swipeDownRightAction
                 else -> "none"
             }
             val result = actions.execute(this@GestureXAccessibilityService, actionId, this@GestureXAccessibilityService)
