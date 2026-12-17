@@ -559,14 +559,6 @@ private fun DiagnosticsScreen(settings: GestureXSettings, onBack: () -> Unit) {
                 DiagnosticRow("Long press", settings.longPressAction)
                 DiagnosticRow("Swipe", settings.swipeAction)
                 DiagnosticRow("Custom gesture", settings.customGesturePath.isBlank().let { if (it) "Not created" else settings.customGestureAction })
-                DiagnosticRow("Swipe up", settings.swipeUpAction)
-                DiagnosticRow("Swipe down", settings.swipeDownAction)
-                DiagnosticRow("Swipe left", settings.swipeLeftAction)
-                DiagnosticRow("Swipe right", settings.swipeRightAction)
-                DiagnosticRow("Swipe up-left", settings.swipeUpLeftAction)
-                DiagnosticRow("Swipe up-right", settings.swipeUpRightAction)
-                DiagnosticRow("Swipe down-left", settings.swipeDownLeftAction)
-                DiagnosticRow("Swipe down-right", settings.swipeDownRightAction)
             }
         }
         Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFF21170F))) {
