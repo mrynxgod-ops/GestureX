@@ -34,10 +34,14 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-private val Ink = Color(0xFF101010)
+private val Ink = Color(0xFF141414)
 private val Indigo = Color(0xFFFF6A00)
-private val Canvas = Color(0xFF090909)
-private val Muted = Color(0xFFAAA39D)
+private val Canvas = Color(0xFF08090B)
+private val Muted = Color(0xFFB8BEC8)
+private val PrimaryText = Color(0xFFF7F8FA)
+private val SecondaryText = Color(0xFFB8BEC8)
+private val CardSurface = Color(0xFF171A20)
+private val AccentSurface = Color(0xFF2A190F)
 
 private data class ActionOption(val id: String, val title: String, val detail: String, val icon: String)
 private data class LaunchableApp(val label: String, val packageName: String)
@@ -95,9 +99,11 @@ private fun GestureXTheme(content: @Composable () -> Unit) {
     MaterialTheme(
         colorScheme = darkColorScheme(
             primary = Indigo, secondary = Color(0xFFFFB15C),
-            background = Canvas, surface = Color(0xFF191919),
-            onBackground = Color(0xFFEAFBFF), onSurface = Color(0xFFEAFBFF),
-            primaryContainer = Color(0xFF3B1C0C), secondaryContainer = Color(0xFF332014)
+            background = Canvas, surface = CardSurface,
+            onBackground = PrimaryText, onSurface = PrimaryText,
+            surfaceVariant = Color(0xFF22262E), onSurfaceVariant = SecondaryText,
+            primaryContainer = AccentSurface, onPrimaryContainer = Color(0xFFFFD8C2),
+            secondaryContainer = Color(0xFF332014), onSecondaryContainer = Color(0xFFFFE4D2)
         ),
         content = content
     )
@@ -246,13 +252,14 @@ private fun ChoiceDialog(title: String, options: List<Pair<String, String>>, sel
 private fun MappingScreen(settings: GestureXSettings, setAction: (String, String) -> Unit, onBack: () -> Unit) {
     Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().background(Canvas).verticalScroll(rememberScrollState()).padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Text("GESTURE MAPPING // CORE", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black, color = Indigo, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)
-        Text("Tap any gesture to open its full action list. Your choice is saved automatically.", color = Muted)
+        Text("GESTURE MAPPING", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Black, color = Indigo, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)
+        Text("CUSTOMIZE YOUR SHORTCUTS", style = MaterialTheme.typography.labelMedium, color = Color(0xFFFFB27A), fontWeight = FontWeight.Bold)
+        Text("Choose what happens when you tap, double-tap, hold or swipe the camera zone. Changes save automatically.", color = SecondaryText, style = MaterialTheme.typography.bodyMedium)
         MappingCard("Single tap", "single_tap", settings.singleTapAction, "One quick tap", setAction)
         MappingCard("Double tap", "double_tap", settings.doubleTapAction, "Tap twice quickly", setAction)
         MappingCard("Long press", "long_press", settings.longPressAction, "Touch and hold", setAction)
         MappingCard("Swipe", "swipe", settings.swipeAction, "Swipe in any direction", setAction)
-        OutlinedButton(onClick = onBack, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text("Back to dashboard") }
+        Button(onClick = onBack, modifier = Modifier.fillMaxWidth().heightIn(min = 58.dp), shape = RoundedCornerShape(18.dp), colors = ButtonDefaults.buttonColors(containerColor = Indigo, contentColor = Color.White)) { Text("Back to dashboard", fontWeight = FontWeight.Bold) }
     }
 }
 
@@ -282,7 +289,7 @@ private fun MappingCard(title: String, key: String, selected: String, hint: Stri
     Card(
         Modifier.fillMaxWidth().heightIn(min = 88.dp).clickable { expanded = true },
         shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = Color(0xFF111A2E))
+        colors = CardDefaults.cardColors(containerColor = Color(0xFF191D27), contentColor = PrimaryText)
     ) {
         Row(
             Modifier.fillMaxWidth().padding(16.dp),
@@ -296,11 +303,11 @@ private fun MappingCard(title: String, key: String, selected: String, hint: Stri
                 )
             }
             Column(Modifier.weight(1f)) {
-                Text(title, fontWeight = FontWeight.Bold)
-                Text(hint, color = Muted, style = MaterialTheme.typography.bodySmall)
+                Text(title, color = PrimaryText, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+                Text(hint, color = SecondaryText, style = MaterialTheme.typography.bodySmall)
                 Text(
-                    "Set: ${selectedApp ?: (selectedOption?.icon.orEmpty() + " " + (selectedOption?.title ?: "Choose action"))}",
-                    color = Indigo, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold
+                    "ACTION  ·  ${selectedApp ?: (selectedOption?.icon.orEmpty() + " " + (selectedOption?.title ?: "Choose action"))}",
+                    color = Color(0xFFFF9A50), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold
                 )
             }
             Text("›", color = Muted, style = MaterialTheme.typography.headlineMedium)
@@ -308,7 +315,7 @@ private fun MappingCard(title: String, key: String, selected: String, hint: Stri
     }
     if (expanded) AlertDialog(
         onDismissRequest = { expanded = false },
-        title = { Text("Choose for $title", fontWeight = FontWeight.Bold) },
+        title = { Text("Choose for $title", color = PrimaryText, fontWeight = FontWeight.Bold) },
         text = {
             Column(Modifier.heightIn(max = 480.dp).verticalScroll(rememberScrollState())) {
                 actionOptions.forEach { option ->
@@ -327,8 +334,8 @@ private fun MappingCard(title: String, key: String, selected: String, hint: Stri
                     ) {
                         Text(option.icon, style = MaterialTheme.typography.titleLarge)
                         Column(Modifier.weight(1f).padding(start = 12.dp)) {
-                            Text(option.title, fontWeight = FontWeight.SemiBold)
-                            Text(option.detail, color = Muted, style = MaterialTheme.typography.bodySmall)
+                            Text(option.title, color = PrimaryText, fontWeight = FontWeight.SemiBold)
+                            Text(option.detail, color = SecondaryText, style = MaterialTheme.typography.bodySmall)
                         }
                         RadioButton(
                             selected = selected == option.id,
@@ -355,7 +362,7 @@ private fun MappingCard(title: String, key: String, selected: String, hint: Stri
         }
         AlertDialog(
             onDismissRequest = { showApps = false; appSearch = "" },
-            title = { Text("Choose an installed app", fontWeight = FontWeight.Bold) },
+            title = { Text("Choose an installed app", color = PrimaryText, fontWeight = FontWeight.Bold) },
             text = {
                 Column {
                     OutlinedTextField(
@@ -363,7 +370,8 @@ private fun MappingCard(title: String, key: String, selected: String, hint: Stri
                         onValueChange = { appSearch = it },
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true,
-                        label = { Text("Search apps") }
+                        label = { Text("Search apps", color = SecondaryText) },
+                        colors = OutlinedTextFieldDefaults.colors(focusedTextColor = PrimaryText, unfocusedTextColor = PrimaryText, focusedBorderColor = Indigo, unfocusedBorderColor = Color(0xFF59616D), cursorColor = Indigo)
                     )
                     Spacer(Modifier.height(8.dp))
                     if (filteredApps.isEmpty()) {
@@ -381,8 +389,8 @@ private fun MappingCard(title: String, key: String, selected: String, hint: Stri
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Column(Modifier.weight(1f)) {
-                                        Text(app.label, fontWeight = FontWeight.SemiBold)
-                                        Text(app.packageName, color = Muted, style = MaterialTheme.typography.labelSmall)
+                                        Text(app.label, color = PrimaryText, fontWeight = FontWeight.SemiBold)
+                                        Text(app.packageName, color = SecondaryText, style = MaterialTheme.typography.labelSmall)
                                     }
                                     Text("›", color = Indigo, style = MaterialTheme.typography.titleLarge)
                                 }
@@ -401,16 +409,56 @@ private fun MappingCard(title: String, key: String, selected: String, hint: Stri
 
 @Composable
 private fun DiagnosticsScreen(settings: GestureXSettings, onBack: () -> Unit) {
-    Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().background(Canvas).padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Text("Device diagnostics", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold)
-        Text("Gesture zone: ${if (settings.overlayEnabled) "Enabled" else "Disabled"}")
-        Text("Camera position preference: ${settings.overlayPosition}")
-        Text("Gesture area size: ${settings.overlaySize}")
-        Text("Single tap: ${settings.singleTapAction}")
-        Text("Double tap: ${settings.doubleTapAction}")
-        Text("Long press: ${settings.longPressAction}")
-        Text("Swipe: ${settings.swipeAction}")
-        Text("Auto detection uses Android display cutout data when the device exposes it. If no cutout data is available, GestureX uses your selected fallback position.")
-        OutlinedButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text("Back") }
+    Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().background(Canvas)
+        .verticalScroll(rememberScrollState()).padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Text("DEVICE DIAGNOSTICS", style = MaterialTheme.typography.headlineSmall,
+            fontWeight = FontWeight.Black, color = Indigo,
+            fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)
+        Text("GESTUREX SYSTEM STATUS", color = Color(0xFFFFB27A),
+            style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+        Card(shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(
+            containerColor = CardSurface, contentColor = PrimaryText)) {
+            Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                DiagnosticRow("Gesture zone", if (settings.overlayEnabled) "Enabled" else "Disabled", settings.overlayEnabled)
+                DiagnosticRow("Camera position", settings.overlayPosition.replaceFirstChar { it.uppercase() })
+                DiagnosticRow("Gesture area size", settings.overlaySize.replaceFirstChar { it.uppercase() })
+            }
+        }
+        Text("GESTURE SHORTCUTS", color = Color(0xFFFFB27A),
+            style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+        Card(shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(
+            containerColor = CardSurface, contentColor = PrimaryText)) {
+            Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                DiagnosticRow("Single tap", settings.singleTapAction)
+                DiagnosticRow("Double tap", settings.doubleTapAction)
+                DiagnosticRow("Long press", settings.longPressAction)
+                DiagnosticRow("Swipe", settings.swipeAction)
+            }
+        }
+        Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFF21170F))) {
+            Text("Auto detection uses Android display cutout data when available. If your phone does not expose cutout bounds, GestureX uses the selected fallback position.",
+                Modifier.padding(16.dp), color = Color(0xFFFFD9C2), style = MaterialTheme.typography.bodyMedium)
+        }
+        Button(onClick = onBack, modifier = Modifier.fillMaxWidth().heightIn(min = 58.dp),
+            shape = RoundedCornerShape(18.dp), colors = ButtonDefaults.buttonColors(containerColor = Indigo, contentColor = Color.White)) {
+            Text("Back to dashboard", fontWeight = FontWeight.Bold)
+        }
+    }
+}
+
+@Composable
+private fun DiagnosticRow(label: String, value: String, good: Boolean? = null) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(label, color = SecondaryText, style = MaterialTheme.typography.bodySmall)
+            Text(value, color = PrimaryText, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+        }
+        if (good != null) Surface(color = if (good) Color(0xFF123B2B) else Color(0xFF3A2117),
+            shape = RoundedCornerShape(50)) {
+            Text(if (good) "ON" else "OFF", Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                color = if (good) Color(0xFF7EF0B1) else Color(0xFFFFB27A),
+                style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+        }
     }
 }
