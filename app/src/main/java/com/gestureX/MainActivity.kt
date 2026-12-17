@@ -168,7 +168,6 @@ private fun GestureXNavigation() {
                 vm::setPosition, vm::setSize, vm::setHapticFeedback)
         }
         composable("mappings") { MappingScreen(loadedSettings, vm::setAction) { nav.popBackStack() } }
-        composable("custom") { CustomGestureScreen(loadedSettings, vm::saveCustomGesture, vm::clearCustomGesture) { nav.popBackStack() } }
         composable("diagnostics") { DiagnosticsScreen(loadedSettings) { nav.popBackStack() } }
     }
 }
@@ -556,7 +555,6 @@ private fun DiagnosticsScreen(settings: GestureXSettings, onBack: () -> Unit) {
                 DiagnosticRow("Double tap", settings.doubleTapAction)
                 DiagnosticRow("Long press", settings.longPressAction)
                 DiagnosticRow("Swipe", settings.swipeAction)
-                DiagnosticRow("Custom gesture", settings.customGesturePath.isBlank().let { if (it) "Not created" else settings.customGestureAction })
             }
         }
         Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFF21170F))) {
