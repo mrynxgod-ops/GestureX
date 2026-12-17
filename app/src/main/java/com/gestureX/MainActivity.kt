@@ -19,13 +19,7 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.RepeatMode
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectDragGestures
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -121,8 +115,7 @@ class GestureXViewModel(private val repository: SettingsRepository) : ViewModel(
     fun setEnabled(enabled: Boolean) = viewModelScope.launch { repository.setOverlayEnabled(enabled) }
     fun finishOnboarding() = viewModelScope.launch { repository.setOnboardingComplete(true) }
     fun setAction(gesture: String, action: String) = viewModelScope.launch { repository.setGestureAction(gesture, action) }
-    fun saveCustomGesture(path: String, action: String) = viewModelScope.launch { repository.saveCustomGesture(path, action) }
-    fun clearCustomGesture() = viewModelScope.launch { repository.clearCustomGesture() }
+    fun setHapticFeedback(enabled: Boolean) = viewModelScope.launch { repository.setHapticFeedback(enabled) }
     fun setPosition(value: String) = viewModelScope.launch { repository.setOverlayPosition(value) }
     fun setSize(value: String) = viewModelScope.launch { repository.setOverlaySize(value) }
 }
@@ -171,8 +164,8 @@ private fun GestureXNavigation() {
         composable("home") {
             DashboardScreen(loadedSettings, vm::setEnabled,
                 { context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) },
-                { nav.navigate("mappings") }, { nav.navigate("custom") }, { nav.navigate("diagnostics") },
-                vm::setPosition, vm::setSize)
+                { nav.navigate("mappings") }, { nav.navigate("diagnostics") },
+                vm::setPosition, vm::setSize, vm::setHapticFeedback)
         }
         composable("mappings") { MappingScreen(loadedSettings, vm::setAction) { nav.popBackStack() } }
         composable("custom") { CustomGestureScreen(loadedSettings, vm::saveCustomGesture, vm::clearCustomGesture) { nav.popBackStack() } }
@@ -222,8 +215,8 @@ private fun LaunchSplash() {
 @Composable
 private fun DashboardScreen(
     settings: GestureXSettings, onToggle: (Boolean) -> Unit, onOpenPermissions: () -> Unit,
-    onMappings: () -> Unit, onCustomGesture: () -> Unit, onDiagnostics: () -> Unit,
-    setPosition: (String) -> Unit, setSize: (String) -> Unit
+    onMappings: () -> Unit, onDiagnostics: () -> Unit,
+    setPosition: (String) -> Unit, setSize: (String) -> Unit, setHapticFeedback: (Boolean) -> Unit
 ) {
     var contentVisible by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { delay(120); contentVisible = true }
@@ -266,10 +259,15 @@ private fun DashboardScreen(
         }
         Text("PERSONALIZE", color = Muted, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
         ActionRow("Gesture actions", "Configure tap, double tap, long press and swipe", "✦", onMappings)
-        ActionRow("Create your own gesture", if (settings.customGesturePath.isBlank()) "Draw and save a personal gesture" else "1 custom gesture saved · Tap to edit", "✎", onCustomGesture)
         Text("CAMERA CUTOUT", color = Muted, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
         SettingRow("Position", when(settings.overlayPosition) { "right" -> "Right side"; "left" -> "Left side"; "center" -> "Center"; else -> "Auto detect camera" }, "⌖") { showPosition = true }
         SettingRow("Touch-zone thickness", settings.overlaySize.replaceFirstChar { it.uppercase() }, "▭") { showSize = true }
+        Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = CardSurface)) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) { Text("Haptic feedback", color = PrimaryText, fontWeight = FontWeight.Bold); Text("A small vibration confirms each detected gesture", color = Muted, style = MaterialTheme.typography.bodySmall) }
+                Switch(checked = settings.hapticFeedback, onCheckedChange = setHapticFeedback)
+            }
+        }
         ActionRow("Device diagnostics", "View saved settings and detection mode", "ⓘ", onDiagnostics)
         Text("Your preferences stay on this phone. Camera cutout detection depends on Android device support.", color = Muted, style = MaterialTheme.typography.bodySmall)
     }
