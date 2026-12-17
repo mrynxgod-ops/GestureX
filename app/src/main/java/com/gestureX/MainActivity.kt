@@ -19,7 +19,13 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.RepeatMode
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.pointerInput
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -115,6 +121,8 @@ class GestureXViewModel(private val repository: SettingsRepository) : ViewModel(
     fun setEnabled(enabled: Boolean) = viewModelScope.launch { repository.setOverlayEnabled(enabled) }
     fun finishOnboarding() = viewModelScope.launch { repository.setOnboardingComplete(true) }
     fun setAction(gesture: String, action: String) = viewModelScope.launch { repository.setGestureAction(gesture, action) }
+    fun saveCustomGesture(path: String, action: String) = viewModelScope.launch { repository.saveCustomGesture(path, action) }
+    fun clearCustomGesture() = viewModelScope.launch { repository.clearCustomGesture() }
     fun setPosition(value: String) = viewModelScope.launch { repository.setOverlayPosition(value) }
     fun setSize(value: String) = viewModelScope.launch { repository.setOverlaySize(value) }
 }
@@ -163,10 +171,11 @@ private fun GestureXNavigation() {
         composable("home") {
             DashboardScreen(loadedSettings, vm::setEnabled,
                 { context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) },
-                { nav.navigate("mappings") }, { nav.navigate("diagnostics") },
+                { nav.navigate("mappings") }, { nav.navigate("custom") }, { nav.navigate("diagnostics") },
                 vm::setPosition, vm::setSize)
         }
         composable("mappings") { MappingScreen(loadedSettings, vm::setAction) { nav.popBackStack() } }
+        composable("custom") { CustomGestureScreen(loadedSettings, vm::saveCustomGesture, vm::clearCustomGesture) { nav.popBackStack() } }
         composable("diagnostics") { DiagnosticsScreen(loadedSettings) { nav.popBackStack() } }
     }
 }
@@ -213,7 +222,7 @@ private fun LaunchSplash() {
 @Composable
 private fun DashboardScreen(
     settings: GestureXSettings, onToggle: (Boolean) -> Unit, onOpenPermissions: () -> Unit,
-    onMappings: () -> Unit, onDiagnostics: () -> Unit,
+    onMappings: () -> Unit, onCustomGesture: () -> Unit, onDiagnostics: () -> Unit,
     setPosition: (String) -> Unit, setSize: (String) -> Unit
 ) {
     var contentVisible by remember { mutableStateOf(false) }
@@ -256,7 +265,8 @@ private fun DashboardScreen(
             }
         }
         Text("PERSONALIZE", color = Muted, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
-        ActionRow("Gesture actions", "Choose from 24 actions or launch any installed app", "✦", onMappings)
+        ActionRow("Gesture actions", "Configure tap, double tap, long press and swipe", "✦", onMappings)
+        ActionRow("Create your own gesture", if (settings.customGesturePath.isBlank()) "Draw and save a personal gesture" else "1 custom gesture saved · Tap to edit", "✎", onCustomGesture)
         Text("CAMERA CUTOUT", color = Muted, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
         SettingRow("Position", when(settings.overlayPosition) { "right" -> "Right side"; "left" -> "Left side"; "center" -> "Center"; else -> "Auto detect camera" }, "⌖") { showPosition = true }
         SettingRow("Touch-zone thickness", settings.overlaySize.replaceFirstChar { it.uppercase() }, "▭") { showSize = true }
@@ -313,22 +323,13 @@ private fun MappingScreen(settings: GestureXSettings, setAction: (String, String
     val mappings = listOf(
         Triple("single_tap", "Single tap", "One quick touch") to settings.singleTapAction,
         Triple("double_tap", "Double tap", "Tap twice quickly") to settings.doubleTapAction,
-        Triple("triple_tap", "Triple tap", "Tap three times quickly") to settings.tripleTapAction,
         Triple("long_press", "Long press", "Touch and hold") to settings.longPressAction,
-        Triple("double_tap_hold", "Double tap + hold", "Tap twice; keep the second touch held") to settings.doubleTapHoldAction,
-        Triple("swipe_up", "Swipe up", "One-finger swipe upward") to settings.swipeUpAction,
-        Triple("swipe_down", "Swipe down", "One-finger swipe downward") to settings.swipeDownAction,
-        Triple("swipe_left", "Swipe left", "One-finger swipe left") to settings.swipeLeftAction,
-        Triple("swipe_right", "Swipe right", "One-finger swipe right") to settings.swipeRightAction,
-        Triple("swipe_up_left", "Swipe up-left", "One-finger diagonal swipe") to settings.swipeUpLeftAction,
-        Triple("swipe_up_right", "Swipe up-right", "One-finger diagonal swipe") to settings.swipeUpRightAction,
-        Triple("swipe_down_left", "Swipe down-left", "One-finger diagonal swipe") to settings.swipeDownLeftAction,
-        Triple("swipe_down_right", "Swipe down-right", "One-finger diagonal swipe") to settings.swipeDownRightAction
+        Triple("swipe", "Swipe", "One-finger swipe in any direction") to settings.swipeAction
     )
     Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().background(Canvas).verticalScroll(rememberScrollState()).padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Text("GestureX", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = PrimaryText)
-        Text("All 13 gestures use one finger on the same camera touch zone. Multi-finger gestures are disabled.", color = SecondaryText, style = MaterialTheme.typography.bodyMedium)
+        Text("These four gestures use one finger on the same camera touch zone.", color = SecondaryText, style = MaterialTheme.typography.bodyMedium)
         mappings.forEach { (item, selected) ->
             MappingCard(item.second, item.first, selected, item.third, setAction)
         }
@@ -480,6 +481,59 @@ private fun MappingCard(title: String, key: String, selected: String, hint: Stri
     }
 }
 
+
+@Composable
+private fun CustomGestureScreen(settings: GestureXSettings, saveGesture: (String, String) -> Unit, clearGesture: () -> Unit, onBack: () -> Unit) {
+    var points by remember { mutableStateOf(listOf<Offset>()) }
+    var selectedAction by remember { mutableStateOf(settings.customGestureAction) }
+    var chooseAction by remember { mutableStateOf(false) }
+    val selected = actionOptions.firstOrNull { it.id == selectedAction }
+    Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().background(Canvas).verticalScroll(rememberScrollState()).padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Text("Create your gesture", color = PrimaryText, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        Text("Draw one continuous shape with one finger. Keep it simple for reliable recognition in the small camera touch zone.", color = SecondaryText)
+        Surface(color = CardSurface, shape = RoundedCornerShape(22.dp)) {
+            Canvas(Modifier.fillMaxWidth().height(230.dp).padding(12.dp).pointerInput(Unit) {
+                detectDragGestures(onDragStart = { points = listOf(it) }, onDrag = { change, _ -> points = points + change.position; change.consume() })
+            }) {
+                drawRoundRect(color = Color(0xFF252B35), style = Stroke(width = 2.dp.toPx()))
+                if (points.size > 1) {
+                    val path = Path().apply { moveTo(points.first().x, points.first().y); points.drop(1).forEach { lineTo(it.x, it.y) } }
+                    drawPath(path, color = Color(0xFFFF8A36), style = Stroke(width = 5.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
+                }
+            }
+        }
+        Text(if (settings.customGesturePath.isBlank()) "No custom gesture saved" else "A custom gesture is saved", color = Muted)
+        OutlinedButton(onClick = { points = emptyList() }, modifier = Modifier.fillMaxWidth()) { Text("Clear drawing") }
+        Card(Modifier.fillMaxWidth().clickable { chooseAction = true }, colors = CardDefaults.cardColors(containerColor = CardSurface)) {
+            Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) { Text("Action for this gesture", color = PrimaryText, fontWeight = FontWeight.Bold); Text(selected?.title ?: "Choose an action", color = Color(0xFFFF9A50)) }
+                Text("›", color = Muted)
+            }
+        }
+        Button(onClick = {
+            if (points.size >= 8) {
+                val minX = points.minOf { it.x }; val maxX = points.maxOf { it.x }; val minY = points.minOf { it.y }; val maxY = points.maxOf { it.y }
+                val w = (maxX - minX).coerceAtLeast(1f); val h = (maxY - minY).coerceAtLeast(1f)
+                val encoded = points.filterIndexed { i, _ -> i % (points.size / 32 + 1) == 0 }.joinToString(";") {
+                    ((it.x - minX) / w).toString() + "," + ((it.y - minY) / h).toString()
+                }
+                if (selectedAction != "none") saveGesture(encoded, selectedAction)
+            }
+        }, modifier = Modifier.fillMaxWidth(), enabled = points.size >= 8 && selectedAction != "none") { Text("Save custom gesture") }
+        if (settings.customGesturePath.isNotBlank()) OutlinedButton(onClick = { clearGesture(); points = emptyList() }, modifier = Modifier.fillMaxWidth()) { Text("Delete saved gesture") }
+        OutlinedButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text("Back") }
+    }
+    if (chooseAction) AlertDialog(onDismissRequest = { chooseAction = false }, title = { Text("Choose gesture action") },
+        text = { Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
+            actionOptions.filter { it.id != "launch_app" }.forEach { option ->
+                Row(Modifier.fillMaxWidth().clickable { selectedAction = option.id; chooseAction = false }.padding(vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(option.icon); Text(option.title, Modifier.weight(1f).padding(start = 10.dp))
+                    RadioButton(selectedAction == option.id, onClick = { selectedAction = option.id; chooseAction = false })
+                }
+            }
+        } }, confirmButton = { TextButton(onClick = { chooseAction = false }) { Text("Close") } })
+}
+
 @Composable
 private fun DiagnosticsScreen(settings: GestureXSettings, onBack: () -> Unit) {
     Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().background(Canvas)
@@ -502,9 +556,9 @@ private fun DiagnosticsScreen(settings: GestureXSettings, onBack: () -> Unit) {
             Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 DiagnosticRow("Single tap", settings.singleTapAction)
                 DiagnosticRow("Double tap", settings.doubleTapAction)
-                DiagnosticRow("Triple tap", settings.tripleTapAction)
                 DiagnosticRow("Long press", settings.longPressAction)
-                DiagnosticRow("Double tap + hold", settings.doubleTapHoldAction)
+                DiagnosticRow("Swipe", settings.swipeAction)
+                DiagnosticRow("Custom gesture", settings.customGesturePath.isBlank().let { if (it) "Not created" else settings.customGestureAction })
                 DiagnosticRow("Swipe up", settings.swipeUpAction)
                 DiagnosticRow("Swipe down", settings.swipeDownAction)
                 DiagnosticRow("Swipe left", settings.swipeLeftAction)
