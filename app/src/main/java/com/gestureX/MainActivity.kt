@@ -219,7 +219,14 @@ private fun GestureXNavigation() {
                     context,
                     onRewarded = {
                         vm.unlockGesture(gesture)
-                        Toast.makeText(context, "Gesture unlocked permanently!", Toast.LENGTH_SHORT).show()
+                        vm.recordPremiumAd { expiry ->
+                            if (expiry != null) {
+                                PremiumExpiryNotifier.schedule(context, expiry)
+                                Toast.makeText(context, "Gesture unlocked! Premium is now active.", Toast.LENGTH_LONG).show()
+                            } else {
+                                Toast.makeText(context, "Gesture unlocked! Ad also added to Premium progress.", Toast.LENGTH_SHORT).show()
+                            }
+                        }
                     },
                     onUnavailable = {
                         Toast.makeText(context, "Rewarded ad is not ready yet. Please try again in a moment.", Toast.LENGTH_LONG).show()
