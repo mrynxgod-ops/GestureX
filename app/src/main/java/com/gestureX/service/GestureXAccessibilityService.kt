@@ -169,7 +169,7 @@ class GestureXAccessibilityService : AccessibilityService() {
     private fun dispatchConfigured(gesture: String) {
         scope.launch {
             val current = settings.settings.first()
-            if (gesture !in current.unlockedGestures) {
+            if (!current.isPremium && gesture !in current.unlockedGestures) {
                 Toast.makeText(this@GestureXAccessibilityService, "Watch an ad in GestureX to unlock this gesture.", Toast.LENGTH_SHORT).show()
                 return@launch
             }
