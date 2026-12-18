@@ -2,6 +2,8 @@ package com.gestureX.data
 
 import android.content.Context
 import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
@@ -22,8 +24,17 @@ data class GestureXSettings(
     val overlayPosition: String = "auto",
     val overlaySize: String = "auto",
     val themeMode: String = "system",
-    val unlockedGestures: Set<String> = setOf("single_tap")
-)
+    val unlockedGestures: Set<String> = setOf("single_tap"),
+    val premiumAdCount: Int = 0,
+    val premiumPlanDays: Int = 7,
+    val premiumExpiresAt: Long = 0L
+) {
+    val isPremium: Boolean get() = premiumExpiresAt > System.currentTimeMillis()
+    val premiumAdsRequired: Int get() = if (premiumPlanDays == 7) 12 else 20
+    val premiumDaysLeft: Int get() = if (!isPremium) 0 else ((premiumExpiresAt - System.currentTimeMillis() + 86_399_999L) / 86_400_000L).toInt()
+}
+
+
 
 class SettingsRepository(private val context: Context) {
     private object Keys {
@@ -38,6 +49,9 @@ class SettingsRepository(private val context: Context) {
         val overlaySize = stringPreferencesKey("overlay_size")
         val themeMode = stringPreferencesKey("theme_mode")
         val unlockedGestures = stringSetPreferencesKey("unlocked_gestures")
+        val premiumAdCount = intPreferencesKey("premium_ad_count")
+        val premiumPlanDays = intPreferencesKey("premium_plan_days")
+        val premiumExpiresAt = longPreferencesKey("premium_expires_at")
     }
     val settings: Flow<GestureXSettings> = context.settingsStore.data.map { p ->
         GestureXSettings(
@@ -51,7 +65,10 @@ class SettingsRepository(private val context: Context) {
             overlayPosition = p[Keys.overlayPosition] ?: "auto",
             overlaySize = p[Keys.overlaySize] ?: "auto",
             themeMode = p[Keys.themeMode] ?: "system",
-            unlockedGestures = p[Keys.unlockedGestures] ?: setOf("single_tap")
+            unlockedGestures = p[Keys.unlockedGestures] ?: setOf("single_tap"),
+            premiumAdCount = p[Keys.premiumAdCount] ?: 0,
+            premiumPlanDays = p[Keys.premiumPlanDays] ?: 7,
+            premiumExpiresAt = p[Keys.premiumExpiresAt] ?: 0L
         )
     }
     suspend fun setOverlayEnabled(enabled: Boolean) { context.settingsStore.edit { it[Keys.overlayEnabled] = enabled } }
@@ -65,6 +82,25 @@ class SettingsRepository(private val context: Context) {
             else -> return
         }
         context.settingsStore.edit { it[key] = actionId }
+    }
+    suspend fun selectPremiumPlan(days: Int) {
+        if (days != 7 && days != 30) return
+        context.settingsStore.edit { prefs -> prefs[Keys.premiumPlanDays] = days; prefs[Keys.premiumAdCount] = 0 }
+    }
+    suspend fun recordPremiumAd(): Long? {
+        var activatedUntil: Long? = null
+        context.settingsStore.edit { prefs ->
+            val days = prefs[Keys.premiumPlanDays] ?: 7
+            val required = if (days == 7) 12 else 20
+            val count = (prefs[Keys.premiumAdCount] ?: 0) + 1
+            if (count >= required) {
+                val expiry = System.currentTimeMillis() + days.toLong() * 86_400_000L
+                prefs[Keys.premiumExpiresAt] = expiry
+                prefs[Keys.premiumAdCount] = 0
+                activatedUntil = expiry
+            } else prefs[Keys.premiumAdCount] = count
+        }
+        return activatedUntil
     }
     suspend fun unlockGesture(gesture: String) {
         if (gesture == "single_tap") return
