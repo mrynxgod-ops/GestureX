@@ -396,6 +396,7 @@ private fun DashboardScreen(
                     Button(
                         onClick = {
                             UnityAdsController.showRewarded(
+                                context = context,
                                 onRewarded = {
                                     supporterBadge = true
                                     Toast.makeText(context, "Thanks for supporting GestureX!", Toast.LENGTH_LONG).show()
