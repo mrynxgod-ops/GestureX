@@ -221,62 +221,106 @@ private fun DashboardScreen(
     onUpdates: () -> Unit
 ) {
     var contentVisible by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { delay(120); contentVisible = true }
+    LaunchedEffect(Unit) { contentVisible = true }
     var showPosition by remember { mutableStateOf(false) }
     var showSize by remember { mutableStateOf(false) }
     val context = LocalContext.current
     val cameraPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         Toast.makeText(context, if (granted) "Camera permission enabled for flashlight." else "Camera permission is needed for the flashlight shortcut.", Toast.LENGTH_SHORT).show()
     }
-    AnimatedVisibility(visible = contentVisible, enter = fadeIn(tween(520)) + slideInVertically(initialOffsetY = { it / 12 }, animationSpec = tween(520, easing = FastOutSlowInEasing))) {
-    Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().background(Canvas).verticalScroll(rememberScrollState()).padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text("GestureX", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = PrimaryText)
-            }
-        }
-        Card(shape = RoundedCornerShape(26.dp), colors = CardDefaults.cardColors(containerColor = Ink)) {
-            Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(if (settings.overlayEnabled) "Gesture zone is ON" else "Gesture zone is OFF", color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleLarge)
-                        Text(if (settings.overlayEnabled) "Your shortcuts are ready" else "Switch it on to start using gestures", color = Color(0xFFB8C1D9), style = MaterialTheme.typography.bodySmall)
+    AnimatedVisibility(
+        visible = contentVisible,
+        enter = fadeIn(tween(300)) + slideInVertically(initialOffsetY = { it / 24 }, animationSpec = tween(300)),
+        modifier = Modifier.fillMaxSize()
+    ) {
+        Column(
+            Modifier.fillMaxSize()
+                .background(Brush.verticalGradient(listOf(Color(0xFF101318), Canvas, Color(0xFF08090B))))
+                .statusBarsPadding().navigationBarsPadding()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 18.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Surface(modifier = Modifier.size(46.dp), shape = RoundedCornerShape(15.dp), color = Color(0xFFFF6A00).copy(alpha = .15f)) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Text("GX", color = Color(0xFFFF8A36), fontWeight = FontWeight.Black, style = MaterialTheme.typography.titleLarge)
                     }
-                    Switch(checked = settings.overlayEnabled, onCheckedChange = onToggle)
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf("TAP", "2× TAP", "HOLD", "SWIPE").forEach {
-                        Surface(color = Color.White.copy(alpha = .12f), shape = RoundedCornerShape(10.dp)) {
-                            Text(it, Modifier.padding(horizontal = 10.dp, vertical = 8.dp), color = Color.White, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                    Text("GESTUREX", color = PrimaryText, fontWeight = FontWeight.Black, style = MaterialTheme.typography.titleLarge)
+                    Text("SMART SHORTCUT CONTROL", color = Muted, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                }
+                Surface(color = Color(0xFF20252D), shape = RoundedCornerShape(50)) {
+                    Text("MOBILE", Modifier.padding(horizontal = 11.dp, vertical = 7.dp), color = Color(0xFFFFA15A),
+                        style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                }
+            }
+            Card(shape = RoundedCornerShape(26.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFF1A1D23))) {
+                Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(15.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Gesture zone", color = Muted, style = MaterialTheme.typography.labelLarge)
+                            Text(if (settings.overlayEnabled) "Active and ready" else "Currently disabled",
+                                color = PrimaryText, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold)
+                        }
+                        Surface(color = if (settings.overlayEnabled) Color(0xFF123B2B) else Color(0xFF3A2418), shape = RoundedCornerShape(14.dp)) {
+                            Text(if (settings.overlayEnabled) "ON" else "OFF", Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
+                                color = if (settings.overlayEnabled) Color(0xFF80E6B1) else Color(0xFFFFB27A), fontWeight = FontWeight.Black)
                         }
                     }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("Enable gesture controls", Modifier.weight(1f), color = PrimaryText, fontWeight = FontWeight.SemiBold)
+                        Switch(checked = settings.overlayEnabled, onCheckedChange = onToggle)
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                        listOf("TAP", "DOUBLE", "HOLD", "SWIPE").forEach { label ->
+                            Surface(modifier = Modifier.weight(1f), color = Color(0xFF292E37), shape = RoundedCornerShape(10.dp)) {
+                                Text(label, Modifier.padding(vertical = 9.dp), color = Color(0xFFFFB27A),
+                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                    style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                    Button(onClick = onOpenPermissions, modifier = Modifier.fillMaxWidth().height(54.dp),
+                        shape = RoundedCornerShape(15.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFF6A00), contentColor = Color.White)) {
+                        Text("OPEN ACCESSIBILITY SETTINGS", fontWeight = FontWeight.ExtraBold)
+                    }
+                    Text("Allow GestureX in Android Accessibility settings to activate system-wide shortcuts.",
+                        color = Muted, style = MaterialTheme.typography.bodySmall)
                 }
-                Button(onClick = onOpenPermissions, modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp), shape = RoundedCornerShape(14.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFF6A00))) {
-                    Text("Accessibility permission settings")
+            }
+            Text("QUICK SETUP", color = Color(0xFFFFA15A), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.ExtraBold)
+            ActionRow("Gesture actions", "Set what each tap, hold or swipe does", "✦", onMappings)
+            Text("PERSONALIZE", color = Color(0xFFFFA15A), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.ExtraBold)
+            SettingRow("Camera position",
+                when(settings.overlayPosition) { "right" -> "Right side"; "left" -> "Left side"; "center" -> "Center"; else -> "Auto detect camera" }, "⌖") {
+                showPosition = true
+            }
+            SettingRow("Touch-zone size", settings.overlaySize.replaceFirstChar { it.uppercase() }, "▭") { showSize = true }
+            Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = CardSurface)) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 15.dp, vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Haptic feedback", color = PrimaryText, fontWeight = FontWeight.Bold)
+                        Text("Vibrate when a gesture is detected", color = Muted, style = MaterialTheme.typography.bodySmall)
+                    }
+                    Switch(checked = settings.hapticFeedback, onCheckedChange = setHapticFeedback)
                 }
-                Text("Android asks you to enable GestureX manually. This is required for system shortcuts.", color = Color(0xFFB8C1D9), style = MaterialTheme.typography.bodySmall)
             }
+            Text("MORE", color = Color(0xFFFFA15A), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.ExtraBold)
+            ActionRow("App updates", "Check for the latest GestureX version", "↻", onUpdates)
+            ActionRow("Device diagnostics", "Review your current settings", "ⓘ", onDiagnostics)
+            Text("Your settings stay on this phone. Camera cutout detection depends on Android device support.",
+                color = Muted, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 2.dp, bottom = 10.dp))
         }
-        Text("PERSONALIZE", color = Muted, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
-        ActionRow("Gesture actions", "Configure tap, double tap, long press and swipe", "✦", onMappings)
-        Text("CAMERA CUTOUT", color = Muted, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
-        SettingRow("Position", when(settings.overlayPosition) { "right" -> "Right side"; "left" -> "Left side"; "center" -> "Center"; else -> "Auto detect camera" }, "⌖") { showPosition = true }
-        SettingRow("Touch-zone thickness", settings.overlaySize.replaceFirstChar { it.uppercase() }, "▭") { showSize = true }
-        Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = CardSurface)) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) { Text("Haptic feedback", color = PrimaryText, fontWeight = FontWeight.Bold); Text("A small vibration confirms each detected gesture", color = Muted, style = MaterialTheme.typography.bodySmall) }
-                Switch(checked = settings.hapticFeedback, onCheckedChange = setHapticFeedback)
-            }
-        }
-        ActionRow("App updates", "Check for the latest GestureX release", "↻", onUpdates)
-        ActionRow("Device diagnostics", "View saved settings and detection mode", "ⓘ", onDiagnostics)
-        Text("Your preferences stay on this phone. Camera cutout detection depends on Android device support.", color = Muted, style = MaterialTheme.typography.bodySmall)
     }
-    }
-    if (showPosition) ChoiceDialog("Camera position", listOf("auto" to "Auto detect", "right" to "Right side", "left" to "Left side", "center" to "Center"), settings.overlayPosition, { setPosition(it); showPosition = false }) { showPosition = false }
-    if (showSize) ChoiceDialog("Gesture area size", listOf("auto" to "Balanced", "small" to "Slim", "medium" to "Balanced", "large" to "Wide"), settings.overlaySize, { setSize(it); showSize = false }) { showSize = false }
+    if (showPosition) ChoiceDialog("Camera position",
+        listOf("auto" to "Auto detect", "right" to "Right side", "left" to "Left side", "center" to "Center"),
+        settings.overlayPosition, { setPosition(it); showPosition = false }) { showPosition = false }
+    if (showSize) ChoiceDialog("Gesture area size",
+        listOf("auto" to "Balanced", "small" to "Slim", "medium" to "Balanced", "large" to "Wide"),
+        settings.overlaySize, { setSize(it); showSize = false }) { showSize = false }
 }
 
 @Composable
