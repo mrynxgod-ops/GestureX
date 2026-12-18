@@ -5,6 +5,8 @@ import android.Manifest
 import android.widget.Toast
 import android.os.Bundle
 import android.graphics.Color as AndroidColor
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -49,14 +51,18 @@ import com.gestureX.data.SettingsRepository
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-private val Ink = Color(0xFF141414)
+private data class GestureXPalette(val ink: Color, val canvas: Color, val muted: Color, val primaryText: Color, val secondaryText: Color, val cardSurface: Color, val accentSurface: Color)
+private val DarkPalette = GestureXPalette(Color(0xFF141414), Color(0xFF08090B), Color(0xFFB8BEC8), Color(0xFFF7F8FA), Color(0xFFB8BEC8), Color(0xFF171A20), Color(0xFF2A190F))
+private val LightPalette = GestureXPalette(Color(0xFFF3F4F6), Color(0xFFF7F8FA), Color(0xFF626B78), Color(0xFF151922), Color(0xFF626B78), Color(0xFFFFFFFF), Color(0xFFFFE8D8))
+private val LocalGestureXPalette = compositionLocalOf { DarkPalette }
+private val Ink: Color @Composable get() = LocalGestureXPalette.current.ink
 private val Indigo = Color(0xFFFF6A00)
-private val Canvas = Color(0xFF08090B)
-private val Muted = Color(0xFFB8BEC8)
-private val PrimaryText = Color(0xFFF7F8FA)
-private val SecondaryText = Color(0xFFB8BEC8)
-private val CardSurface = Color(0xFF171A20)
-private val AccentSurface = Color(0xFF2A190F)
+private val Canvas: Color @Composable get() = LocalGestureXPalette.current.canvas
+private val Muted: Color @Composable get() = LocalGestureXPalette.current.muted
+private val PrimaryText: Color @Composable get() = LocalGestureXPalette.current.primaryText
+private val SecondaryText: Color @Composable get() = LocalGestureXPalette.current.secondaryText
+private val CardSurface: Color @Composable get() = LocalGestureXPalette.current.cardSurface
+private val AccentSurface: Color @Composable get() = LocalGestureXPalette.current.accentSurface
 
 private data class ActionOption(val id: String, val title: String, val detail: String, val icon: String)
 private data class LaunchableApp(val label: String, val packageName: String)
@@ -103,11 +109,10 @@ private val actionOptions = listOf(
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.statusBarColor = AndroidColor.rgb(8, 9, 11)
-        window.navigationBarColor = AndroidColor.rgb(8, 9, 11)
-        @Suppress("DEPRECATION")
-        window.decorView.systemUiVisibility = 0
-        setContent { GestureXTheme { GestureXNavigation() } }
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        window.statusBarColor = AndroidColor.TRANSPARENT
+        window.navigationBarColor = AndroidColor.TRANSPARENT
+        setContent { GestureXNavigation() }
     }
 }
 
@@ -117,6 +122,7 @@ class GestureXViewModel(private val repository: SettingsRepository) : ViewModel(
     fun finishOnboarding() = viewModelScope.launch { repository.setOnboardingComplete(true) }
     fun setAction(gesture: String, action: String) = viewModelScope.launch { repository.setGestureAction(gesture, action) }
     fun setHapticFeedback(enabled: Boolean) = viewModelScope.launch { repository.setHapticFeedback(enabled) }
+    fun setThemeMode(mode: String) = viewModelScope.launch { repository.setThemeMode(mode) }
     fun setPosition(value: String) = viewModelScope.launch { repository.setOverlayPosition(value) }
     fun setSize(value: String) = viewModelScope.launch { repository.setOverlaySize(value) }
 }
@@ -127,18 +133,32 @@ private class GestureXViewModelFactory(private val repository: SettingsRepositor
 }
 
 @Composable
-private fun GestureXTheme(content: @Composable () -> Unit) {
-    MaterialTheme(
-        colorScheme = darkColorScheme(
-            primary = Indigo, secondary = Color(0xFFFFB15C),
-            background = Canvas, surface = CardSurface,
-            onBackground = PrimaryText, onSurface = PrimaryText,
-            surfaceVariant = Color(0xFF22262E), onSurfaceVariant = SecondaryText,
-            primaryContainer = AccentSurface, onPrimaryContainer = Color(0xFFFFD8C2),
-            secondaryContainer = Color(0xFF332014), onSecondaryContainer = Color(0xFFFFE4D2)
-        ),
-        content = content
-    )
+private fun GestureXTheme(themeMode: String, content: @Composable () -> Unit) {
+    val systemDark = androidx.compose.foundation.isSystemInDarkTheme()
+    val dark = when (themeMode) { "dark" -> true; "light" -> false; else -> systemDark }
+    val palette = if (dark) DarkPalette else LightPalette
+    val context = LocalContext.current
+    SideEffect {
+        val window = (context as? android.app.Activity)?.window ?: return@SideEffect
+        val controller = WindowInsetsControllerCompat(window, window.decorView)
+        controller.isAppearanceLightStatusBars = !dark
+        controller.isAppearanceLightNavigationBars = !dark
+        window.statusBarColor = AndroidColor.TRANSPARENT
+        window.navigationBarColor = AndroidColor.TRANSPARENT
+    }
+    CompositionLocalProvider(LocalGestureXPalette provides palette) {
+        MaterialTheme(colorScheme = if (dark) darkColorScheme(
+            primary = Indigo, secondary = Color(0xFFFFB15C), background = palette.canvas, surface = palette.cardSurface,
+            onBackground = palette.primaryText, onSurface = palette.primaryText, surfaceVariant = Color(0xFF22262E),
+            onSurfaceVariant = palette.secondaryText, primaryContainer = palette.accentSurface,
+            onPrimaryContainer = Color(0xFFFFD8C2)
+        ) else lightColorScheme(
+            primary = Indigo, secondary = Color(0xFFB84A00), background = palette.canvas, surface = palette.cardSurface,
+            onBackground = palette.primaryText, onSurface = palette.primaryText, surfaceVariant = Color(0xFFE9EDF2),
+            onSurfaceVariant = palette.secondaryText, primaryContainer = palette.accentSurface,
+            onPrimaryContainer = Color(0xFF572000)
+        ), content = content)
+    }
 }
 
 @Composable
@@ -152,9 +172,10 @@ private fun GestureXNavigation() {
     LaunchedEffect(vm) { vm.settings.collect { settings = it } }
     var splashVisible by remember { mutableStateOf(true) }
     LaunchedEffect(Unit) { delay(950); splashVisible = false }
-    if (splashVisible || settings == null) { LaunchSplash(); return }
+    if (splashVisible || settings == null) { GestureXTheme("system") { LaunchSplash() }; return }
     val loadedSettings = settings ?: GestureXSettings()
     val start = if (loadedSettings.onboardingComplete) "home" else "welcome"
+    GestureXTheme(loadedSettings.themeMode) {
     NavHost(navController = nav, startDestination = start) {
         composable("welcome") {
             WelcomeScreen {
@@ -166,11 +187,12 @@ private fun GestureXNavigation() {
             DashboardScreen(loadedSettings, vm::setEnabled,
                 { context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) },
                 { nav.navigate("mappings") }, { nav.navigate("diagnostics") },
-                vm::setPosition, vm::setSize, vm::setHapticFeedback, { nav.navigate("updates") })
+                vm::setPosition, vm::setSize, vm::setHapticFeedback, vm::setThemeMode, { nav.navigate("updates") })
         }
         composable("mappings") { MappingScreen(loadedSettings, vm::setAction) { nav.popBackStack() } }
         composable("diagnostics") { DiagnosticsScreen(loadedSettings) { nav.popBackStack() } }
         composable("updates") { UpdateScreen { nav.popBackStack() } }
+    }
     }
 }
 
@@ -218,7 +240,7 @@ private fun DashboardScreen(
     settings: GestureXSettings, onToggle: (Boolean) -> Unit, onOpenPermissions: () -> Unit,
     onMappings: () -> Unit, onDiagnostics: () -> Unit,
     setPosition: (String) -> Unit, setSize: (String) -> Unit, setHapticFeedback: (Boolean) -> Unit,
-    onUpdates: () -> Unit
+    setThemeMode: (String) -> Unit, onUpdates: () -> Unit
 ) {
     var contentVisible by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { contentVisible = true }
@@ -235,9 +257,9 @@ private fun DashboardScreen(
     ) {
         Column(
             Modifier.fillMaxSize()
-                .background(Brush.verticalGradient(listOf(Color(0xFF101318), Canvas, Color(0xFF08090B))))
-                .statusBarsPadding().navigationBarsPadding()
+                .background(Brush.verticalGradient(listOf(if (androidx.compose.foundation.isSystemInDarkTheme()) Color(0xFF101318) else Color(0xFFF0F2F5), Canvas, Canvas)))
                 .verticalScroll(rememberScrollState())
+                .windowInsetsPadding(WindowInsets.safeDrawing)
                 .padding(horizontal = 18.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
@@ -294,6 +316,17 @@ private fun DashboardScreen(
             Text("QUICK SETUP", color = Color(0xFFFFA15A), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.ExtraBold)
             ActionRow("Gesture actions", "Set what each tap, hold or swipe does", "✦", onMappings)
             Text("PERSONALIZE", color = Color(0xFFFFA15A), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.ExtraBold)
+            Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = CardSurface)) {
+                Column(Modifier.fillMaxWidth().padding(15.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Appearance", color = PrimaryText, fontWeight = FontWeight.Bold)
+                    Text("Choose your app theme", color = Muted, style = MaterialTheme.typography.bodySmall)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                        listOf("dark" to "Dark", "system" to "System", "light" to "Light").forEach { (mode, label) ->
+                            FilterChip(selected = settings.themeMode == mode, onClick = { setThemeMode(mode) }, label = { Text(label) }, modifier = Modifier.weight(1f))
+                        }
+                    }
+                }
+            }
             SettingRow("Camera position",
                 when(settings.overlayPosition) { "right" -> "Right side"; "left" -> "Left side"; "center" -> "Center"; else -> "Auto detect camera" }, "⌖") {
                 showPosition = true
