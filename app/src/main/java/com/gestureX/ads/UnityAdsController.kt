@@ -86,6 +86,10 @@ object UnityAdsController {
     }
 
     fun loadBanner(context: Context, onLoaded: (View?) -> Unit) {
+        if (PremiumExpiryNotifier.isPremiumActive(context)) {
+            onLoaded(null)
+            return
+        }
         if (!isReady()) {
             onLoaded(null)
             return
@@ -161,6 +165,10 @@ object UnityAdsController {
     }
 
     fun maybeShowInterstitial(context: Context, continueNavigation: () -> Unit) {
+        if (PremiumExpiryNotifier.isPremiumActive(context)) {
+            continueNavigation()
+            return
+        }
         val activity = context as? Activity
         if (activity == null || !isReady()) {
             continueNavigation()
