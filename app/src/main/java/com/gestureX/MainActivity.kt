@@ -126,6 +126,7 @@ class GestureXViewModel(private val repository: SettingsRepository) : ViewModel(
     fun setEnabled(enabled: Boolean) = viewModelScope.launch { repository.setOverlayEnabled(enabled) }
     fun finishOnboarding() = viewModelScope.launch { repository.setOnboardingComplete(true) }
     fun setAction(gesture: String, action: String) = viewModelScope.launch { repository.setGestureAction(gesture, action) }
+    fun unlockGesture(gesture: String) = viewModelScope.launch { repository.unlockGesture(gesture) }
     fun setHapticFeedback(enabled: Boolean) = viewModelScope.launch { repository.setHapticFeedback(enabled) }
     fun setThemeMode(mode: String) = viewModelScope.launch { repository.setThemeMode(mode) }
     fun setPosition(value: String) = viewModelScope.launch { repository.setOverlayPosition(value) }
@@ -208,7 +209,20 @@ private fun GestureXNavigation() {
                 { if (activity != null) UnityAdsController.maybeShowInterstitial(activity) { nav.navigate("updates") } else nav.navigate("updates") },
                 { showAdsConsent = true })
         }
-        composable("mappings") { MappingScreen(loadedSettings, vm::setAction) { nav.popBackStack() } }
+        composable("mappings") {
+            MappingScreen(loadedSettings, vm::setAction, onRequestUnlock = { gesture ->
+                UnityAdsController.showRewarded(
+                    context,
+                    onRewarded = {
+                        vm.unlockGesture(gesture)
+                        Toast.makeText(context, "Gesture unlocked permanently!", Toast.LENGTH_SHORT).show()
+                    },
+                    onUnavailable = {
+                        Toast.makeText(context, "Rewarded ad is not ready yet. Please try again in a moment.", Toast.LENGTH_LONG).show()
+                    }
+                )
+            }) { nav.popBackStack() }
+        }
         composable("diagnostics") { DiagnosticsScreen(loadedSettings) { nav.popBackStack() } }
         composable("updates") { UpdateScreen { nav.popBackStack() } }
     }
@@ -512,7 +526,7 @@ private fun ChoiceDialog(title: String, options: List<Pair<String, String>>, sel
 }
 
 @Composable
-private fun MappingScreen(settings: GestureXSettings, setAction: (String, String) -> Unit, onBack: () -> Unit) {
+private fun MappingScreen(settings: GestureXSettings, setAction: (String, String) -> Unit, onRequestUnlock: (String) -> Unit, onBack: () -> Unit) {
     val mappings = listOf(
         Triple("single_tap", "Single tap", "One quick touch") to settings.singleTapAction,
         Triple("double_tap", "Double tap", "Tap twice quickly") to settings.doubleTapAction,
@@ -524,14 +538,14 @@ private fun MappingScreen(settings: GestureXSettings, setAction: (String, String
         Text("GestureX", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = PrimaryText)
         Text("These four gestures use one finger on the same camera touch zone.", color = SecondaryText, style = MaterialTheme.typography.bodyMedium)
         mappings.forEach { (item, selected) ->
-            MappingCard(item.second, item.first, selected, item.third, setAction)
+            MappingCard(item.second, item.first, selected, item.third, item.first in settings.unlockedGestures, setAction, onRequestUnlock)
         }
         Button(onClick = onBack, modifier = Modifier.fillMaxWidth().heightIn(min = 58.dp), shape = RoundedCornerShape(18.dp), colors = ButtonDefaults.buttonColors(containerColor = Indigo, contentColor = Color.White)) { Text("Back to dashboard", fontWeight = FontWeight.Bold) }
     }
 }
 
 @Composable
-private fun MappingCard(title: String, key: String, selected: String, hint: String, setAction: (String, String) -> Unit) {
+private fun MappingCard(title: String, key: String, selected: String, hint: String, isUnlocked: Boolean, setAction: (String, String) -> Unit, onRequestUnlock: (String) -> Unit) {
     val context = LocalContext.current
     var expanded by remember { mutableStateOf(false) }
     var showApps by remember { mutableStateOf(false) }
@@ -554,7 +568,7 @@ private fun MappingCard(title: String, key: String, selected: String, hint: Stri
     } else null
     val selectedOption = actionOptions.firstOrNull { it.id == selected }
     Card(
-        Modifier.fillMaxWidth().heightIn(min = 88.dp).clickable { expanded = true },
+        Modifier.fillMaxWidth().heightIn(min = 88.dp).clickable { if (isUnlocked) expanded = true else onRequestUnlock(key) },
         shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(containerColor = Color(0xFF191D27), contentColor = PrimaryText)
     ) {
@@ -572,12 +586,13 @@ private fun MappingCard(title: String, key: String, selected: String, hint: Stri
             Column(Modifier.weight(1f)) {
                 Text(title, color = PrimaryText, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
                 Text(hint, color = SecondaryText, style = MaterialTheme.typography.bodySmall)
+                if (!isUnlocked) Text("WATCH AD TO UNLOCK", color = Color(0xFFFF9A50), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.ExtraBold)
                 Text(
                     "ACTION  ·  ${selectedApp ?: (selectedOption?.icon.orEmpty() + " " + (selectedOption?.title ?: "Choose action"))}",
                     color = Color(0xFFFF9A50), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold
                 )
             }
-            Text("›", color = Muted, style = MaterialTheme.typography.headlineMedium)
+            Text(if (isUnlocked) "›" else "🔒", color = if (isUnlocked) Muted else Color(0xFFFF9A50), style = MaterialTheme.typography.headlineMedium)
         }
     }
     if (expanded) AlertDialog(
