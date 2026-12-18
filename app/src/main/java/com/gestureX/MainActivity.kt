@@ -437,6 +437,7 @@ private fun DashboardScreen(
 
 
 @Composable
+// Unity Ads banner is hosted in a dedicated bottom container, separate from gesture controls.
 private fun UnityBannerAd() {
     val context = LocalContext.current
     val container = remember(context) { FrameLayout(context) }
