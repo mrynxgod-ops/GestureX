@@ -3,6 +3,8 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="com.google.android.gms.permission.AD_ID" />
     <uses-permission android:name="android.permission.VIBRATE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <uses-permission android:name="android.permission.CAMERA" />
     <queries>
@@ -16,6 +18,16 @@
         android:label="GestureX"
         android:supportsRtl="true"
         android:theme="@style/Theme.GestureX">
+        <receiver android:name=".ads.PremiumExpiryReceiver" android:enabled="true" android:exported="false">
+            <intent-filter>
+                <action android:name="com.gestureX.PREMIUM_EXPIRED" />
+            </intent-filter>
+        </receiver>
+        <receiver android:name=".ads.PremiumExpiryReceiver" android:enabled="true" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
         <activity android:name=".MainActivity" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
