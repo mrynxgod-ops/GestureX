@@ -19,7 +19,8 @@ data class GestureXSettings(
     val swipeAction: String = "quick_settings",
     val hapticFeedback: Boolean = true,
     val overlayPosition: String = "auto",
-    val overlaySize: String = "auto"
+    val overlaySize: String = "auto",
+    val themeMode: String = "system"
 )
 
 class SettingsRepository(private val context: Context) {
@@ -33,6 +34,7 @@ class SettingsRepository(private val context: Context) {
         val hapticFeedback = booleanPreferencesKey("haptic_feedback")
         val overlayPosition = stringPreferencesKey("overlay_position")
         val overlaySize = stringPreferencesKey("overlay_size")
+        val themeMode = stringPreferencesKey("theme_mode")
     }
     val settings: Flow<GestureXSettings> = context.settingsStore.data.map { p ->
         GestureXSettings(
@@ -44,7 +46,8 @@ class SettingsRepository(private val context: Context) {
             swipeAction = p[Keys.swipeAction] ?: "quick_settings",
             hapticFeedback = p[Keys.hapticFeedback] ?: true,
             overlayPosition = p[Keys.overlayPosition] ?: "auto",
-            overlaySize = p[Keys.overlaySize] ?: "auto"
+            overlaySize = p[Keys.overlaySize] ?: "auto",
+            themeMode = p[Keys.themeMode] ?: "system"
         )
     }
     suspend fun setOverlayEnabled(enabled: Boolean) { context.settingsStore.edit { it[Keys.overlayEnabled] = enabled } }
@@ -62,4 +65,5 @@ class SettingsRepository(private val context: Context) {
     suspend fun setHapticFeedback(enabled: Boolean) { context.settingsStore.edit { it[Keys.hapticFeedback] = enabled } }
     suspend fun setOverlayPosition(value: String) { context.settingsStore.edit { it[Keys.overlayPosition] = value } }
     suspend fun setOverlaySize(value: String) { context.settingsStore.edit { it[Keys.overlaySize] = value } }
+    suspend fun setThemeMode(value: String) { context.settingsStore.edit { it[Keys.themeMode] = value } }
 }
