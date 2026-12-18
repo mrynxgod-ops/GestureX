@@ -43,6 +43,8 @@ object UnityAdsController {
     @Volatile private var rewardedLoading = false
     @Volatile private var bannerLoading = false
 
+    fun isReady(): Boolean = initialized || UnityAds.isInitialized
+
     fun hasConsentChoice(context: Context): Boolean =
         context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .getBoolean("consent_set", false)
