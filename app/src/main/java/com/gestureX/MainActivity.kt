@@ -721,6 +721,95 @@ private fun MappingCard(title: String, key: String, selected: String, hint: Stri
 
 
 @Composable
+private fun PremiumScreen(
+    settings: GestureXSettings,
+    onSelectPlan: (Int) -> Unit,
+    onWatchAd: () -> Unit,
+    onBack: () -> Unit
+) {
+    val context = LocalContext.current
+    val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    LaunchedEffect(Unit) {
+        if (android.os.Build.VERSION.SDK_INT >= 33 &&
+            androidx.core.content.ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED
+        ) notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+    }
+    val required = settings.premiumAdsRequired
+    val progress = settings.premiumAdCount.coerceIn(0, required)
+    Column(
+        Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().background(Canvas)
+            .verticalScroll(rememberScrollState()).padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        Text("GESTUREX PREMIUM", color = PrimaryText, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Black)
+        Text("No money. Watch Rewarded Ads and earn Premium time.", color = SecondaryText)
+        Card(shape = RoundedCornerShape(24.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFF21170F))) {
+            Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(if (settings.isPremium) "PREMIUM ACTIVE" else "YOUR PREMIUM STATUS",
+                    color = Color(0xFFFFA15A), fontWeight = FontWeight.ExtraBold)
+                Text(
+                    if (settings.isPremium) "${settings.premiumDaysLeft} days remaining"
+                    else "${progress} / ${required} ads completed",
+                    color = Color.White, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black
+                )
+                if (settings.isPremium) {
+                    Text("All gestures are unlocked until your pass expires.", color = Color(0xFFFFD9C2))
+                } else {
+                    LinearProgressIndicator(
+                        progress = { progress.toFloat() / required.toFloat() },
+                        modifier = Modifier.fillMaxWidth(),
+                        color = Color(0xFFFF8A36),
+                        trackColor = Color(0xFF49301F)
+                    )
+                }
+            }
+        }
+        Text("CHOOSE YOUR AD PLAN", color = Color(0xFFFFA15A), fontWeight = FontWeight.ExtraBold)
+        Card(
+            Modifier.fillMaxWidth().clickable { onSelectPlan(7) },
+            shape = RoundedCornerShape(20.dp),
+            colors = CardDefaults.cardColors(containerColor = if (settings.premiumPlanDays == 7) Color(0xFF342012) else CardSurface)
+        ) {
+            Row(Modifier.fillMaxWidth().padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("WEEKLY PREMIUM", color = PrimaryText, fontWeight = FontWeight.Black)
+                    Text("Watch 12 complete ads • Premium for 7 days", color = SecondaryText)
+                }
+                RadioButton(selected = settings.premiumPlanDays == 7, onClick = { onSelectPlan(7) })
+            }
+        }
+        Card(
+            Modifier.fillMaxWidth().clickable { onSelectPlan(30) },
+            shape = RoundedCornerShape(20.dp),
+            colors = CardDefaults.cardColors(containerColor = if (settings.premiumPlanDays == 30) Color(0xFF342012) else CardSurface)
+        ) {
+            Row(Modifier.fillMaxWidth().padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("MONTHLY PREMIUM", color = PrimaryText, fontWeight = FontWeight.Black)
+                    Text("Watch 20 complete ads • Premium for 30 days", color = SecondaryText)
+                }
+                RadioButton(selected = settings.premiumPlanDays == 30, onClick = { onSelectPlan(30) })
+            }
+        }
+        Button(
+            onClick = onWatchAd,
+            enabled = !settings.isPremium,
+            modifier = Modifier.fillMaxWidth().heightIn(min = 58.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFF6A00), contentColor = Color.White)
+        ) {
+            Text(if (settings.isPremium) "PREMIUM ACTIVE" else "WATCH REWARDED AD", fontWeight = FontWeight.ExtraBold)
+        }
+        Text(
+            "Only fully completed Rewarded Ads count. Closing an ad early does not add progress. Your selected plan's ad progress is saved on this device.",
+            color = Muted, style = MaterialTheme.typography.bodySmall
+        )
+        Button(onClick = onBack, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF343A45))) {
+            Text("Back")
+        }
+    }
+}
+
+@Composable
 private fun DiagnosticsScreen(settings: GestureXSettings, onBack: () -> Unit) {
     Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().background(Canvas)
         .verticalScroll(rememberScrollState()).padding(20.dp),
