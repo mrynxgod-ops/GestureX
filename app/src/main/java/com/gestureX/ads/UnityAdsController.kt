@@ -1,25 +1,25 @@
 package com.gestureX.ads
 
+import android.app.Activity
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
 import android.view.View
 import com.unity3d.ads.BannerAd
-import com.unity3d.ads.BannerLoadConfiguration
-import com.unity3d.ads.BannerLoadListener
+import com.unity3d.ads.BannerConfiguration
 import com.unity3d.ads.BannerShowListener
 import com.unity3d.ads.BannerSize
 import com.unity3d.ads.InitializationConfiguration
 import com.unity3d.ads.InitializationListener
 import com.unity3d.ads.InterstitialAd
-import com.unity3d.ads.InterstitialLoadListener
 import com.unity3d.ads.InterstitialShowListener
 import com.unity3d.ads.LoadConfiguration
+import com.unity3d.ads.LoadListener
 import com.unity3d.ads.RewardedAd
-import com.unity3d.ads.RewardedLoadListener
 import com.unity3d.ads.RewardedShowListener
 import com.unity3d.ads.ShowConfiguration
+import com.unity3d.ads.ShowFinishState
 import com.unity3d.ads.UnityAds
 import com.unity3d.ads.UnityAdsError
 import com.unity3d.ads.UnityAdsExperimental
@@ -86,7 +86,7 @@ object UnityAdsController {
     }
 
     fun loadBanner(context: Context, onLoaded: (View?) -> Unit) {
-        if (!initialized && !UnityAds.isInitialized) {
+        if (!isReady()) {
             onLoaded(null)
             return
         }
@@ -94,56 +94,78 @@ object UnityAdsController {
             onLoaded(it)
             return
         }
-        if (bannerLoading) {
-            onLoaded(null)
-            return
-        }
+        if (bannerLoading) return
         bannerLoading = true
         val showListener = object : BannerShowListener {
-            override fun onBannerShown(ad: BannerAd) = Unit
-            override fun onBannerClicked(ad: BannerAd) = Unit
-            override fun onBannerFailedToShow(ad: BannerAd, error: UnityAdsError) {
+            override fun onImpression(ad: BannerAd) = Unit
+            override fun onClicked(ad: BannerAd) = Unit
+            override fun onFailedToShow(ad: BannerAd, error: UnityAdsError) {
                 Log.w(TAG, "Banner failed to show: ${error.message}")
             }
         }
-        val config = BannerLoadConfiguration.Builder(BANNER_PLACEMENT, BannerSize(320, 50))
-            .withListener(showListener)
-            .build()
-        BannerAd.load(config, BannerLoadListener { ad, error ->
-            bannerLoading = false
-            if (ad != null) {
-                bannerAd = ad
-                mainHandler.post { onLoaded(ad.view) }
-            } else {
-                Log.w(TAG, "Banner load failed: ${error?.message}")
-                mainHandler.post { onLoaded(null) }
+        val config = BannerConfiguration.Builder(
+            BANNER_PLACEMENT, BannerSize(320, 50), showListener
+        ).build()
+        BannerAd.load(config, object : LoadListener<BannerAd> {
+            override fun onAdLoaded(ad: BannerAd?, error: UnityAdsError?) {
+                bannerLoading = false
+                if (ad != null && error == null) {
+                    bannerAd = ad
+                    mainHandler.post { onLoaded(ad.view) }
+                } else {
+                    Log.w(TAG, "Banner load failed: ${error?.message}")
+                    mainHandler.post { onLoaded(null) }
+                }
             }
         })
     }
 
     private fun loadInterstitial() {
-        if (!initialized || interstitialLoading || interstitialAd != null) return
+        if (!isReady() || interstitialLoading || interstitialAd != null) return
         interstitialLoading = true
         val config = LoadConfiguration.Builder(INTERSTITIAL_PLACEMENT).build()
-        InterstitialAd.load(config, InterstitialLoadListener { ad, error ->
-            interstitialLoading = false
-            if (ad != null) interstitialAd = ad
-            else Log.w(TAG, "Interstitial load failed: ${error?.message}")
+        InterstitialAd.load(config, object : LoadListener<InterstitialAd> {
+            override fun onAdLoaded(ad: InterstitialAd?, error: UnityAdsError?) {
+                interstitialLoading = false
+                if (ad != null && error == null) {
+                    interstitialAd = ad
+                    ad.onAdExpired = com.unity3d.ads.AdExpiredListener {
+                        interstitialAd = null
+                        loadInterstitial()
+                    }
+                } else {
+                    Log.w(TAG, "Interstitial load failed: ${error?.message}")
+                }
+            }
         })
     }
 
     private fun loadRewarded() {
-        if (!initialized || rewardedLoading || rewardedAd != null) return
+        if (!isReady() || rewardedLoading || rewardedAd != null) return
         rewardedLoading = true
         val config = LoadConfiguration.Builder(REWARDED_PLACEMENT).build()
-        RewardedAd.load(config, RewardedLoadListener { ad, error ->
-            rewardedLoading = false
-            if (ad != null) rewardedAd = ad
-            else Log.w(TAG, "Rewarded load failed: ${error?.message}")
+        RewardedAd.load(config, object : LoadListener<RewardedAd> {
+            override fun onAdLoaded(ad: RewardedAd?, error: UnityAdsError?) {
+                rewardedLoading = false
+                if (ad != null && error == null) {
+                    rewardedAd = ad
+                    ad.onAdExpired = com.unity3d.ads.AdExpiredListener {
+                        rewardedAd = null
+                        loadRewarded()
+                    }
+                } else {
+                    Log.w(TAG, "Rewarded load failed: ${error?.message}")
+                }
+            }
         })
     }
 
     fun maybeShowInterstitial(context: Context, continueNavigation: () -> Unit) {
+        val activity = context as? Activity
+        if (activity == null || !isReady()) {
+            continueNavigation()
+            return
+        }
         val prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val count = prefs.getInt("eligible_navigation_count", 0) + 1
         prefs.edit().putInt("eligible_navigation_count", count).apply()
@@ -171,10 +193,10 @@ object UnityAdsController {
             }
         }
         try {
-            ad.show(ShowConfiguration.Builder().build(), object : InterstitialShowListener {
+            ad.show(activity, ShowConfiguration.Builder().build(), object : InterstitialShowListener {
                 override fun onStarted(unityAd: InterstitialAd) = Unit
                 override fun onClicked(unityAd: InterstitialAd) = Unit
-                override fun onCompleted(unityAd: InterstitialAd, state: com.unity3d.ads.ShowFinishState) = finish()
+                override fun onCompleted(unityAd: InterstitialAd, state: ShowFinishState) = finish()
                 override fun onFailed(unityAd: InterstitialAd, error: UnityAdsError) {
                     Log.w(TAG, "Interstitial show failed: ${error.message}")
                     finish()
@@ -186,29 +208,29 @@ object UnityAdsController {
         }
     }
 
-    fun showRewarded(onRewarded: () -> Unit, onUnavailable: () -> Unit) {
+    fun showRewarded(context: Context, onRewarded: () -> Unit, onUnavailable: () -> Unit) {
+        val activity = context as? Activity
         val ad = rewardedAd
-        if (ad == null) {
+        if (activity == null || ad == null || !isReady()) {
             loadRewarded()
             onUnavailable()
             return
         }
         rewardedAd = null
-        var rewardGranted = false
         try {
-            ad.show(ShowConfiguration.Builder().withCustomRewardString("gesturex_daily_supporter").build(),
+            ad.show(activity,
+                ShowConfiguration.Builder().withCustomRewardString("gesturex_daily_supporter").build(),
                 object : RewardedShowListener {
                     override fun onStarted(unityAd: RewardedAd) = Unit
                     override fun onClicked(unityAd: RewardedAd) = Unit
-                    override fun onCompleted(unityAd: RewardedAd, state: com.unity3d.ads.ShowFinishState) {
+                    override fun onCompleted(unityAd: RewardedAd, state: ShowFinishState) {
                         mainHandler.post { loadRewarded() }
                     }
                     override fun onFailed(unityAd: RewardedAd, error: UnityAdsError) {
                         Log.w(TAG, "Rewarded show failed: ${error.message}")
-                        mainHandler.post { loadRewarded(); if (!rewardGranted) onUnavailable() }
+                        mainHandler.post { loadRewarded(); onUnavailable() }
                     }
                     override fun onRewarded(unityAd: RewardedAd) {
-                        rewardGranted = true
                         mainHandler.post(onRewarded)
                     }
                 })
