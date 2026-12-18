@@ -440,7 +440,8 @@ private fun UnityBannerAd() {
     val context = LocalContext.current
     val container = remember(context) { FrameLayout(context) }
     var bannerLoaded by remember { mutableStateOf(false) }
-    DisposableEffect(container) {
+    LaunchedEffect(container) {
+        while (!UnityAdsController.isReady()) delay(500)
         UnityAdsController.loadBanner(context) { adView ->
             if (adView != null) {
                 container.post {
@@ -458,6 +459,8 @@ private fun UnityBannerAd() {
                 }
             }
         }
+    }
+    DisposableEffect(container) {
         onDispose { container.removeAllViews() }
     }
     AndroidView(
