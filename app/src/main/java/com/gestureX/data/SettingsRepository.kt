@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -20,7 +21,8 @@ data class GestureXSettings(
     val hapticFeedback: Boolean = true,
     val overlayPosition: String = "auto",
     val overlaySize: String = "auto",
-    val themeMode: String = "system"
+    val themeMode: String = "system",
+    val unlockedGestures: Set<String> = setOf("single_tap")
 )
 
 class SettingsRepository(private val context: Context) {
@@ -35,6 +37,7 @@ class SettingsRepository(private val context: Context) {
         val overlayPosition = stringPreferencesKey("overlay_position")
         val overlaySize = stringPreferencesKey("overlay_size")
         val themeMode = stringPreferencesKey("theme_mode")
+        val unlockedGestures = stringSetPreferencesKey("unlocked_gestures")
     }
     val settings: Flow<GestureXSettings> = context.settingsStore.data.map { p ->
         GestureXSettings(
@@ -47,7 +50,8 @@ class SettingsRepository(private val context: Context) {
             hapticFeedback = p[Keys.hapticFeedback] ?: true,
             overlayPosition = p[Keys.overlayPosition] ?: "auto",
             overlaySize = p[Keys.overlaySize] ?: "auto",
-            themeMode = p[Keys.themeMode] ?: "system"
+            themeMode = p[Keys.themeMode] ?: "system",
+            unlockedGestures = p[Keys.unlockedGestures] ?: setOf("single_tap")
         )
     }
     suspend fun setOverlayEnabled(enabled: Boolean) { context.settingsStore.edit { it[Keys.overlayEnabled] = enabled } }
@@ -61,6 +65,10 @@ class SettingsRepository(private val context: Context) {
             else -> return
         }
         context.settingsStore.edit { it[key] = actionId }
+    }
+    suspend fun unlockGesture(gesture: String) {
+        if (gesture == "single_tap") return
+        context.settingsStore.edit { prefs -> prefs[Keys.unlockedGestures] = prefs[Keys.unlockedGestures].orEmpty() + gesture }
     }
     suspend fun setHapticFeedback(enabled: Boolean) { context.settingsStore.edit { it[Keys.hapticFeedback] = enabled } }
     suspend fun setOverlayPosition(value: String) { context.settingsStore.edit { it[Keys.overlayPosition] = value } }
