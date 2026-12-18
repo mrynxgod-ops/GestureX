@@ -53,6 +53,7 @@ import androidx.navigation.compose.rememberNavController
 import com.gestureX.data.GestureXSettings
 import com.gestureX.data.SettingsRepository
 import com.gestureX.ads.UnityAdsController
+import com.gestureX.ads.PremiumExpiryNotifier
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -127,6 +128,8 @@ class GestureXViewModel(private val repository: SettingsRepository) : ViewModel(
     fun finishOnboarding() = viewModelScope.launch { repository.setOnboardingComplete(true) }
     fun setAction(gesture: String, action: String) = viewModelScope.launch { repository.setGestureAction(gesture, action) }
     fun unlockGesture(gesture: String) = viewModelScope.launch { repository.unlockGesture(gesture) }
+    fun selectPremiumPlan(days: Int) = viewModelScope.launch { repository.selectPremiumPlan(days) }
+    fun recordPremiumAd(onActivated: (Long?) -> Unit) = viewModelScope.launch { onActivated(repository.recordPremiumAd()) }
     fun setHapticFeedback(enabled: Boolean) = viewModelScope.launch { repository.setHapticFeedback(enabled) }
     fun setThemeMode(mode: String) = viewModelScope.launch { repository.setThemeMode(mode) }
     fun setPosition(value: String) = viewModelScope.launch { repository.setOverlayPosition(value) }
@@ -207,7 +210,8 @@ private fun GestureXNavigation() {
                 { if (activity != null) UnityAdsController.maybeShowInterstitial(activity) { nav.navigate("diagnostics") } else nav.navigate("diagnostics") },
                 vm::setPosition, vm::setSize, vm::setHapticFeedback, vm::setThemeMode,
                 { if (activity != null) UnityAdsController.maybeShowInterstitial(activity) { nav.navigate("updates") } else nav.navigate("updates") },
-                { showAdsConsent = true })
+                { showAdsConsent = true },
+                { nav.navigate("premium") })
         }
         composable("mappings") {
             MappingScreen(loadedSettings, vm::setAction, onRequestUnlock = { gesture ->
@@ -222,6 +226,31 @@ private fun GestureXNavigation() {
                     }
                 )
             }) { nav.popBackStack() }
+        }
+        composable("premium") {
+            PremiumScreen(
+                settings = loadedSettings,
+                onSelectPlan = vm::selectPremiumPlan,
+                onWatchAd = {
+                    UnityAdsController.showRewarded(
+                        context,
+                        onRewarded = {
+                            vm.recordPremiumAd { expiry ->
+                                if (expiry != null) {
+                                    PremiumExpiryNotifier.schedule(context, expiry)
+                                    Toast.makeText(context, "Premium activated! Enjoy your pass.", Toast.LENGTH_LONG).show()
+                                } else {
+                                    Toast.makeText(context, "Ad counted! Keep going to unlock Premium.", Toast.LENGTH_SHORT).show()
+                                }
+                            }
+                        },
+                        onUnavailable = {
+                            Toast.makeText(context, "Rewarded ad is not ready yet. Please try again.", Toast.LENGTH_LONG).show()
+                        }
+                    )
+                },
+                onBack = { nav.popBackStack() }
+            )
         }
         composable("diagnostics") { DiagnosticsScreen(loadedSettings) { nav.popBackStack() } }
         composable("updates") { UpdateScreen { nav.popBackStack() } }
@@ -297,7 +326,7 @@ private fun DashboardScreen(
     settings: GestureXSettings, onToggle: (Boolean) -> Unit, onOpenPermissions: () -> Unit,
     onMappings: () -> Unit, onDiagnostics: () -> Unit,
     setPosition: (String) -> Unit, setSize: (String) -> Unit, setHapticFeedback: (Boolean) -> Unit,
-    setThemeMode: (String) -> Unit, onUpdates: () -> Unit, onAdPrivacy: () -> Unit
+    setThemeMode: (String) -> Unit, onUpdates: () -> Unit, onAdPrivacy: () -> Unit, onPremium: () -> Unit
 ) {
     var supporterBadge by remember { mutableStateOf(false) }
     var contentVisible by remember { mutableStateOf(false) }
@@ -425,6 +454,7 @@ private fun DashboardScreen(
                     ) { Text("WATCH VIDEO • OPTIONAL", fontWeight = FontWeight.Bold) }
                 }
             }
+            ActionRow("Earn Premium", "Watch Rewarded Ads for 7-day or 30-day Premium", "✦", onPremium)
             Text("MORE", color = Color(0xFFFFA15A), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.ExtraBold)
             ActionRow("App updates", "Check for the latest GestureX version", "↻", onUpdates)
             ActionRow("Device diagnostics", "Review your current settings", "ⓘ", onDiagnostics)
@@ -538,7 +568,7 @@ private fun MappingScreen(settings: GestureXSettings, setAction: (String, String
         Text("GestureX", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = PrimaryText)
         Text("These four gestures use one finger on the same camera touch zone.", color = SecondaryText, style = MaterialTheme.typography.bodyMedium)
         mappings.forEach { (item, selected) ->
-            MappingCard(item.second, item.first, selected, item.third, item.first in settings.unlockedGestures, setAction, onRequestUnlock)
+            MappingCard(item.second, item.first, selected, item.third, (settings.isPremium || item.first in settings.unlockedGestures), setAction, onRequestUnlock)
         }
         Button(onClick = onBack, modifier = Modifier.fillMaxWidth().heightIn(min = 58.dp), shape = RoundedCornerShape(18.dp), colors = ButtonDefaults.buttonColors(containerColor = Indigo, contentColor = Color.White)) { Text("Back to dashboard", fontWeight = FontWeight.Bold) }
     }
