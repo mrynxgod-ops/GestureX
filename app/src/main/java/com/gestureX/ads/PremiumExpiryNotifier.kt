@@ -27,6 +27,11 @@ object PremiumExpiryNotifier {
         }
     }
 
+    fun isPremiumActive(context: Context): Boolean {
+        val expiry = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getLong(KEY_EXPIRY, 0L)
+        return expiry > System.currentTimeMillis()
+    }
+
     fun restoreAfterBoot(context: Context) {
         val expiry = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getLong(KEY_EXPIRY, 0L)
         if (expiry > 0L) schedule(context, expiry)
