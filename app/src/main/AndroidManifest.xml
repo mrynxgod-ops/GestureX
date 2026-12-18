@@ -23,7 +23,7 @@
                 <action android:name="com.gestureX.PREMIUM_EXPIRED" />
             </intent-filter>
         </receiver>
-        <receiver android:name=".ads.PremiumExpiryReceiver" android:enabled="true" android:exported="true">
+        <receiver android:name=".ads.PremiumBootReceiver" android:enabled="true" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
             </intent-filter>
