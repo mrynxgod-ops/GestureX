@@ -73,3 +73,11 @@ class PremiumExpiryReceiver : BroadcastReceiver() {
         }
     }
 }
+
+class PremiumBootReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent?) {
+        if (intent?.action == Intent.ACTION_BOOT_COMPLETED) {
+            PremiumExpiryNotifier.restoreAfterBoot(context)
+        }
+    }
+}
