@@ -39,6 +39,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.viewinterop.AndroidView
+import android.view.Gravity
+import android.view.ViewGroup
+import android.widget.FrameLayout
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -48,6 +52,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.gestureX.data.GestureXSettings
 import com.gestureX.data.SettingsRepository
+import com.gestureX.ads.UnityAdsController
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -171,7 +176,17 @@ private fun GestureXNavigation() {
     var settings by remember { mutableStateOf<GestureXSettings?>(null) }
     LaunchedEffect(vm) { vm.settings.collect { settings = it } }
     var splashVisible by remember { mutableStateOf(true) }
-    LaunchedEffect(Unit) { delay(950); splashVisible = false }
+    var showAdsConsent by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        delay(950)
+        splashVisible = false
+        UnityAdsController.initializeIfConsentSaved(context)
+    }
+    LaunchedEffect(settings, splashVisible) {
+        if (!splashVisible && settings != null && !UnityAdsController.hasConsentChoice(context)) {
+            showAdsConsent = true
+        }
+    }
     if (splashVisible || settings == null) { GestureXTheme("system") { LaunchSplash() }; return }
     val loadedSettings = settings ?: GestureXSettings()
     val start = if (loadedSettings.onboardingComplete) "home" else "welcome"
@@ -184,14 +199,42 @@ private fun GestureXNavigation() {
             }
         }
         composable("home") {
+            val activity = context as? android.app.Activity
             DashboardScreen(loadedSettings, vm::setEnabled,
                 { context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) },
-                { nav.navigate("mappings") }, { nav.navigate("diagnostics") },
-                vm::setPosition, vm::setSize, vm::setHapticFeedback, vm::setThemeMode, { nav.navigate("updates") })
+                { if (activity != null) UnityAdsController.maybeShowInterstitial(activity) { nav.navigate("mappings") } else nav.navigate("mappings") },
+                { if (activity != null) UnityAdsController.maybeShowInterstitial(activity) { nav.navigate("diagnostics") } else nav.navigate("diagnostics") },
+                vm::setPosition, vm::setSize, vm::setHapticFeedback, vm::setThemeMode,
+                { if (activity != null) UnityAdsController.maybeShowInterstitial(activity) { nav.navigate("updates") } else nav.navigate("updates") },
+                { showAdsConsent = true })
         }
         composable("mappings") { MappingScreen(loadedSettings, vm::setAction) { nav.popBackStack() } }
         composable("diagnostics") { DiagnosticsScreen(loadedSettings) { nav.popBackStack() } }
         composable("updates") { UpdateScreen { nav.popBackStack() } }
+    }
+    if (showAdsConsent) {
+        AlertDialog(
+            onDismissRequest = {
+                UnityAdsController.saveConsentAndInitialize(context, false)
+                showAdsConsent = false
+            },
+            title = { Text("GestureX ad privacy") },
+            text = {
+                Text("GestureX uses Unity Ads to keep the app free. The ad partner may process device identifiers and app activity to deliver and measure ads. Choose whether to allow personalized advertising. You can change this choice later in Ad privacy choices.")
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    UnityAdsController.saveConsentAndInitialize(context, true)
+                    showAdsConsent = false
+                }) { Text("Allow personalized ads") }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    UnityAdsController.saveConsentAndInitialize(context, false)
+                    showAdsConsent = false
+                }) { Text("Contextual ads only") }
+            }
+        )
     }
     }
 }
@@ -240,8 +283,9 @@ private fun DashboardScreen(
     settings: GestureXSettings, onToggle: (Boolean) -> Unit, onOpenPermissions: () -> Unit,
     onMappings: () -> Unit, onDiagnostics: () -> Unit,
     setPosition: (String) -> Unit, setSize: (String) -> Unit, setHapticFeedback: (Boolean) -> Unit,
-    setThemeMode: (String) -> Unit, onUpdates: () -> Unit
+    setThemeMode: (String) -> Unit, onUpdates: () -> Unit, onAdPrivacy: () -> Unit
 ) {
+    var supporterBadge by remember { mutableStateOf(false) }
     var contentVisible by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { contentVisible = true }
     var showPosition by remember { mutableStateOf(false) }
@@ -255,12 +299,13 @@ private fun DashboardScreen(
         enter = fadeIn(tween(300)) + slideInVertically(initialOffsetY = { it / 24 }, animationSpec = tween(300)),
         modifier = Modifier.fillMaxSize()
     ) {
+      Box(Modifier.fillMaxSize()) {
         Column(
             Modifier.fillMaxSize()
                 .background(Brush.verticalGradient(listOf(if (androidx.compose.foundation.isSystemInDarkTheme()) Color(0xFF101318) else Color(0xFFF0F2F5), Canvas, Canvas)))
                 .verticalScroll(rememberScrollState())
                 .windowInsetsPadding(WindowInsets.safeDrawing)
-                .padding(horizontal = 18.dp, vertical = 14.dp),
+                .padding(start = 18.dp, top = 14.dp, end = 18.dp, bottom = 72.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -341,12 +386,45 @@ private fun DashboardScreen(
                     Switch(checked = settings.hapticFeedback, onCheckedChange = setHapticFeedback)
                 }
             }
+            Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = CardSurface)) {
+                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                    Text("SUPPORT GESTUREX", color = PrimaryText, fontWeight = FontWeight.Bold)
+                    Text("Watch an optional video ad to help keep GestureX free for everyone.", color = Muted, style = MaterialTheme.typography.bodySmall)
+                    if (supporterBadge) {
+                        Text("✦ Thanks for supporting GestureX today!", color = Color(0xFFFFA15A), fontWeight = FontWeight.Bold)
+                    }
+                    Button(
+                        onClick = {
+                            UnityAdsController.showRewarded(
+                                onRewarded = {
+                                    supporterBadge = true
+                                    Toast.makeText(context, "Thanks for supporting GestureX!", Toast.LENGTH_LONG).show()
+                                },
+                                onUnavailable = {
+                                    Toast.makeText(context, "Video is not ready yet. Please try again shortly.", Toast.LENGTH_SHORT).show()
+                                }
+                            )
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFF6A00), contentColor = Color.White)
+                    ) { Text("WATCH VIDEO • OPTIONAL", fontWeight = FontWeight.Bold) }
+                }
+            }
             Text("MORE", color = Color(0xFFFFA15A), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.ExtraBold)
             ActionRow("App updates", "Check for the latest GestureX version", "↻", onUpdates)
             ActionRow("Device diagnostics", "Review your current settings", "ⓘ", onDiagnostics)
+            SettingRow("Ad privacy choices", "Change personalized or contextual ads", "◉", onAdPrivacy)
             Text("Your settings stay on this phone. Camera cutout detection depends on Android device support.",
                 color = Muted, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 2.dp, bottom = 10.dp))
         }
+        Box(
+            Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                .background(Canvas).navigationBarsPadding(),
+            contentAlignment = Alignment.Center
+        ) {
+            UnityBannerAd()
+        }
+      }
     }
     if (showPosition) ChoiceDialog("Camera position",
         listOf("auto" to "Auto detect", "right" to "Right side", "left" to "Left side", "center" to "Center"),
@@ -354,6 +432,38 @@ private fun DashboardScreen(
     if (showSize) ChoiceDialog("Gesture area size",
         listOf("auto" to "Balanced", "small" to "Slim", "medium" to "Balanced", "large" to "Wide"),
         settings.overlaySize, { setSize(it); showSize = false }) { showSize = false }
+}
+
+
+@Composable
+private fun UnityBannerAd() {
+    val context = LocalContext.current
+    val container = remember(context) { FrameLayout(context) }
+    var bannerLoaded by remember { mutableStateOf(false) }
+    DisposableEffect(container) {
+        UnityAdsController.loadBanner(context) { adView ->
+            if (adView != null) {
+                container.post {
+                    (adView.parent as? ViewGroup)?.removeView(adView)
+                    container.removeAllViews()
+                    container.addView(
+                        adView,
+                        FrameLayout.LayoutParams(
+                            ViewGroup.LayoutParams.WRAP_CONTENT,
+                            ViewGroup.LayoutParams.WRAP_CONTENT,
+                            Gravity.CENTER
+                        )
+                    )
+                    bannerLoaded = true
+                }
+            }
+        }
+        onDispose { container.removeAllViews() }
+    }
+    AndroidView(
+        factory = { container },
+        modifier = Modifier.fillMaxWidth().height(if (bannerLoaded) 50.dp else 0.dp)
+    )
 }
 
 @Composable
