@@ -30,7 +30,7 @@ data class GestureXSettings(
     val premiumExpiresAt: Long = 0L
 ) {
     val isPremium: Boolean get() = premiumExpiresAt > System.currentTimeMillis()
-    val premiumAdsRequired: Int get() = if (premiumPlanDays == 7) 12 else 20
+    val premiumAdsRequired: Int get() = when (premiumPlanDays) { 7 -> 4; 30 -> 7; else -> 15 }
     val premiumDaysLeft: Int get() = if (!isPremium) 0 else ((premiumExpiresAt - System.currentTimeMillis() + 86_399_999L) / 86_400_000L).toInt()
 }
 
@@ -84,14 +84,14 @@ class SettingsRepository(private val context: Context) {
         context.settingsStore.edit { it[key] = actionId }
     }
     suspend fun selectPremiumPlan(days: Int) {
-        if (days != 7 && days != 30) return
+        if (days != 7 && days != 30 && days != 365) return
         context.settingsStore.edit { prefs -> prefs[Keys.premiumPlanDays] = days; prefs[Keys.premiumAdCount] = 0 }
     }
     suspend fun recordPremiumAd(): Long? {
         var activatedUntil: Long? = null
         context.settingsStore.edit { prefs ->
             val days = prefs[Keys.premiumPlanDays] ?: 7
-            val required = if (days == 7) 12 else 20
+            val required = when (days) { 7 -> 4; 30 -> 7; else -> 15 }
             val count = (prefs[Keys.premiumAdCount] ?: 0) + 1
             if (count >= required) {
                 val expiry = System.currentTimeMillis() + days.toLong() * 86_400_000L
