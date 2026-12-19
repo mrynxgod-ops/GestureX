@@ -32,7 +32,7 @@ jobs:
         shell: bash
         run: |
           set +e
-          gradle --no-daemon --console=plain assembleDebug testDebugUnitTest lintDebug --stacktrace 2>&1 | tee build.log
+          gradle --no-daemon --console=plain assembleDebug assembleRealAds testDebugUnitTest lintDebug --stacktrace 2>&1 | tee build.log
           result=${PIPESTATUS[0]}
           echo "GRADLE_EXIT_CODE=$result" >> "$GITHUB_STEP_SUMMARY"
           exit "$result"
@@ -49,4 +49,11 @@ jobs:
         with:
           name: GestureX-debug-apk
           path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+      - name: Upload real ads APK
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: GestureX-real-ads-apk
+          path: app/build/outputs/apk/realAds/*.apk
           if-no-files-found: error
