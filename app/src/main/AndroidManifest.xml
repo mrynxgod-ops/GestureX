@@ -16,6 +16,8 @@
     <application
         android:allowBackup="false"
         android:label="GestureX"
+        android:icon="@drawable/gesturex_logo"
+        android:roundIcon="@drawable/gesturex_logo"
         android:supportsRtl="true"
         android:theme="@style/Theme.GestureX">
         <receiver android:name=".ads.PremiumExpiryReceiver" android:enabled="true" android:exported="false">
