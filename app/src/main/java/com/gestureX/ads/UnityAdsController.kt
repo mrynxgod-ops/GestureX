@@ -71,7 +71,7 @@ object UnityAdsController {
         }
         UnityAds.userConsent = personalized
         val config = InitializationConfiguration.Builder(GAME_ID)
-            .withTestMode(com.gestureX.BuildConfig.DEBUG)
+            .withTestMode(com.gestureX.BuildConfig.UNITY_TEST_MODE)
             .build()
         UnityAds.initialize(config, InitializationListener { error ->
             if (error == null) {
