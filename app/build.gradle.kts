@@ -26,9 +26,20 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     buildTypes {
+        debug {
+            buildConfigField("boolean", "UNITY_TEST_MODE", "true")
+        }
+        create("realAds") {
+            initWith(getByName("debug"))
+            matchingFallbacks += listOf("debug")
+            isDebuggable = false
+            signingConfig = signingConfigs.getByName("debug")
+            buildConfigField("boolean", "UNITY_TEST_MODE", "false")
+        }
         release {
             signingConfig = signingConfigs.getByName("release")
             isMinifyEnabled = false
+            buildConfigField("boolean", "UNITY_TEST_MODE", "false")
         }
     }
     buildFeatures {
