@@ -24,6 +24,24 @@ jobs:
         uses: gradle/actions/setup-gradle@v5
         with:
           gradle-version: '9.9.4'
+      - name: Configure release signing key
+        env:
+          GESTUREX_KEYSTORE_BASE64: ${{ secrets.GESTUREX_KEYSTORE_BASE64 }}
+          GESTUREX_KEYSTORE_PASSWORD: ${{ secrets.GESTUREX_KEYSTORE_PASSWORD }}
+          GESTUREX_KEY_ALIAS: ${{ secrets.GESTUREX_KEY_ALIAS }}
+          GESTUREX_KEY_PASSWORD: ${{ secrets.GESTUREX_KEY_PASSWORD }}
+        shell: bash
+        run: |
+          if [ -n "$GESTUREX_KEYSTORE_BASE64" ]; then
+            echo "$GESTUREX_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/gesturex-release.jks"
+            echo "GESTUREX_KEYSTORE_FILE=$RUNNER_TEMP/gesturex-release.jks" >> "$GITHUB_ENV"
+            echo "GESTUREX_KEYSTORE_PASSWORD=$GESTUREX_KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
+            echo "GESTUREX_KEY_ALIAS=$GESTUREX_KEY_ALIAS" >> "$GITHUB_ENV"
+            echo "GESTUREX_KEY_PASSWORD=$GESTUREX_KEY_PASSWORD" >> "$GITHUB_ENV"
+            echo "Release signing key configured." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "Release signing secrets are not configured; release APK will be skipped." >> "$GITHUB_STEP_SUMMARY"
+          fi
       - name: Print toolchain
         run: |
           java -version
@@ -32,7 +50,11 @@ jobs:
         shell: bash
         run: |
           set +e
-          gradle --no-daemon --console=plain assembleDebug assembleRealAds testDebugUnitTest lintDebug --stacktrace 2>&1 | tee build.log
+          tasks="assembleDebug assembleRealAds testDebugUnitTest lintDebug"
+          if [ -n "$GESTUREX_KEYSTORE_FILE" ] && [ -f "$GESTUREX_KEYSTORE_FILE" ]; then
+            tasks="$tasks assembleRelease"
+          fi
+          gradle --no-daemon --console=plain $tasks --stacktrace 2>&1 | tee build.log
           result=${PIPESTATUS[0]}
           echo "GRADLE_EXIT_CODE=$result" >> "$GITHUB_STEP_SUMMARY"
           exit "$result"
@@ -56,4 +78,11 @@ jobs:
         with:
           name: GestureX-real-ads-apk
           path: app/build/outputs/apk/realAds/*.apk
+          if-no-files-found: error
+      - name: Upload signed release APK
+        if: success() && env.GESTUREX_KEYSTORE_FILE != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: GestureX-release-apk
+          path: app/build/outputs/apk/release/*.apk
           if-no-files-found: error
