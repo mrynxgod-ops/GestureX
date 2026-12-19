@@ -266,7 +266,6 @@ private fun GestureXNavigation() {
     if (showAdsConsent) {
         AlertDialog(
             onDismissRequest = {
-                UnityAdsController.saveConsentAndInitialize(context, false)
                 showAdsConsent = false
             },
             title = { Text("GestureX ad privacy") },
@@ -462,7 +461,7 @@ private fun DashboardScreen(
             Text("MORE", color = Color(0xFFFFA15A), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.ExtraBold)
             ActionRow("App updates", "Check for the latest GestureX version", "↻", onUpdates)
             ActionRow("Device diagnostics", "Review your current settings", "ⓘ", onDiagnostics)
-            SettingRow("Ad privacy choices", "Change personalized or contextual ads", "◉", onAdPrivacy)
+            SettingRow("Ad privacy choices", if (UnityAdsController.personalizedAdsAllowed(context)) "Personalized ads allowed • Tap to change" else "Contextual ads only • Tap to change", "◉", onAdPrivacy)
             Text("Your settings stay on this phone. Camera cutout detection depends on Android device support.",
                 color = Muted, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 2.dp, bottom = 10.dp))
         }
@@ -492,22 +491,22 @@ private fun UnityBannerAd() {
     var bannerLoaded by remember { mutableStateOf(false) }
     LaunchedEffect(container) {
         while (!UnityAdsController.isReady()) delay(500)
-        UnityAdsController.loadBanner(context) { adView ->
-            if (adView != null) {
-                container.post {
-                    (adView.parent as? ViewGroup)?.removeView(adView)
-                    container.removeAllViews()
-                    container.addView(
-                        adView,
-                        FrameLayout.LayoutParams(
+        while (!bannerLoaded && !PremiumExpiryNotifier.isPremiumActive(context)) {
+            UnityAdsController.loadBanner(context) { adView ->
+                if (adView != null) {
+                    container.post {
+                        (adView.parent as? ViewGroup)?.removeView(adView)
+                        container.removeAllViews()
+                        container.addView(adView, FrameLayout.LayoutParams(
                             ViewGroup.LayoutParams.WRAP_CONTENT,
                             ViewGroup.LayoutParams.WRAP_CONTENT,
                             Gravity.CENTER
-                        )
-                    )
-                    bannerLoaded = true
+                        ))
+                        bannerLoaded = true
+                    }
                 }
             }
+            delay(15_000)
         }
     }
     DisposableEffect(container) {
@@ -515,7 +514,7 @@ private fun UnityBannerAd() {
     }
     AndroidView(
         factory = { container },
-        modifier = Modifier.fillMaxWidth().height(if (bannerLoaded) 50.dp else 0.dp)
+        modifier = Modifier.fillMaxWidth().height(if (PremiumExpiryNotifier.isPremiumActive(context)) 0.dp else 50.dp)
     )
 }
 
