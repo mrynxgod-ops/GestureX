@@ -359,11 +359,7 @@ private fun DashboardScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Surface(modifier = Modifier.size(46.dp), shape = RoundedCornerShape(15.dp), color = Color(0xFFFF6A00).copy(alpha = .15f)) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Text("GX", color = Color(0xFFFF8A36), fontWeight = FontWeight.Black, style = MaterialTheme.typography.titleLarge)
-                    }
-                }
+                Image(painter = androidx.compose.ui.res.painterResource(id = R.drawable.gesturex_logo), contentDescription = "GestureX logo", modifier = Modifier.size(48.dp))
                 Column(Modifier.weight(1f).padding(start = 12.dp)) {
                     Text("GESTUREX", color = PrimaryText, fontWeight = FontWeight.Black, style = MaterialTheme.typography.titleLarge)
                     Text("SMART SHORTCUT CONTROL", color = Muted, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
@@ -780,7 +776,7 @@ private fun PremiumScreen(
             Row(Modifier.fillMaxWidth().padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("WEEKLY PREMIUM", color = PrimaryText, fontWeight = FontWeight.Black)
-                    Text("Watch 12 complete ads • Premium for 7 days", color = SecondaryText)
+                    Text("Watch 4 complete ads • Premium for 7 days", color = SecondaryText)
                 }
                 RadioButton(selected = settings.premiumPlanDays == 7, onClick = { onSelectPlan(7) })
             }
@@ -793,9 +789,22 @@ private fun PremiumScreen(
             Row(Modifier.fillMaxWidth().padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("MONTHLY PREMIUM", color = PrimaryText, fontWeight = FontWeight.Black)
-                    Text("Watch 20 complete ads • Premium for 30 days", color = SecondaryText)
+                    Text("Watch 7 complete ads • Premium for 30 days", color = SecondaryText)
                 }
                 RadioButton(selected = settings.premiumPlanDays == 30, onClick = { onSelectPlan(30) })
+            }
+        }
+        Card(
+            Modifier.fillMaxWidth().clickable { onSelectPlan(365) },
+            shape = RoundedCornerShape(20.dp),
+            colors = CardDefaults.cardColors(containerColor = if (settings.premiumPlanDays == 365) Color(0xFF342012) else CardSurface)
+        ) {
+            Row(Modifier.fillMaxWidth().padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("YEARLY PREMIUM", color = PrimaryText, fontWeight = FontWeight.Black)
+                    Text("Watch 15 complete ads • Premium for 365 days", color = SecondaryText)
+                }
+                RadioButton(selected = settings.premiumPlanDays == 365, onClick = { onSelectPlan(365) })
             }
         }
         Button(
