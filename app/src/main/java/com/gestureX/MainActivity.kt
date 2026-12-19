@@ -352,7 +352,7 @@ private fun DashboardScreen(
       Box(Modifier.fillMaxSize()) {
         Column(
             Modifier.fillMaxSize()
-                .background(Brush.verticalGradient(listOf(if (androidx.compose.foundation.isSystemInDarkTheme()) Color(0xFF101318) else Color(0xFFF0F2F5), Canvas, Canvas)))
+                .background(Brush.verticalGradient(listOf(Ink, Canvas, Canvas)))
                 .verticalScroll(rememberScrollState())
                 .windowInsetsPadding(WindowInsets.safeDrawing)
                 .padding(start = 18.dp, top = 14.dp, end = 18.dp, bottom = 72.dp),
