@@ -182,10 +182,19 @@ private fun GestureXNavigation() {
     LaunchedEffect(vm) { vm.settings.collect { settings = it } }
     var splashVisible by remember { mutableStateOf(true) }
     var showAdsConsent by remember { mutableStateOf(false) }
+    val runtimePermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { results ->
+        val cameraOk = results[Manifest.permission.CAMERA] ?: (context.checkSelfPermission(Manifest.permission.CAMERA) == android.content.pm.PackageManager.PERMISSION_GRANTED)
+        val notificationOk = android.os.Build.VERSION.SDK_INT < 33 || (results[Manifest.permission.POST_NOTIFICATIONS] ?: false)
+        if (!cameraOk || !notificationOk) Toast.makeText(context, "Camera and notification permissions can be enabled later in Android App settings.", Toast.LENGTH_LONG).show()
+    }
     LaunchedEffect(Unit) {
         delay(950)
         splashVisible = false
         UnityAdsController.initializeIfConsentSaved(context)
+        val requested = mutableListOf<String>()
+        if (context.checkSelfPermission(Manifest.permission.CAMERA) != android.content.pm.PackageManager.PERMISSION_GRANTED) requested.add(Manifest.permission.CAMERA)
+        if (android.os.Build.VERSION.SDK_INT >= 33 && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) requested.add(Manifest.permission.POST_NOTIFICATIONS)
+        if (requested.isNotEmpty()) runtimePermissionLauncher.launch(requested.toTypedArray())
     }
     LaunchedEffect(settings, splashVisible) {
         if (!splashVisible && settings != null && !UnityAdsController.hasConsentChoice(context)) {
@@ -364,12 +373,12 @@ private fun DashboardScreen(
                     Text("GESTUREX", color = PrimaryText, fontWeight = FontWeight.Black, style = MaterialTheme.typography.titleLarge)
                     Text("SMART SHORTCUT CONTROL", color = Muted, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
                 }
-                Surface(color = Color(0xFF20252D), shape = RoundedCornerShape(50)) {
+                Surface(color = AccentSurface, shape = RoundedCornerShape(50)) {
                     Text("MOBILE", Modifier.padding(horizontal = 11.dp, vertical = 7.dp), color = Color(0xFFFFA15A),
                         style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
                 }
             }
-            Card(shape = RoundedCornerShape(26.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFF1A1D23))) {
+            Card(shape = RoundedCornerShape(26.dp), colors = CardDefaults.cardColors(containerColor = CardSurface), elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)) {
                 Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(15.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
@@ -377,9 +386,9 @@ private fun DashboardScreen(
                             Text(if (settings.overlayEnabled) "Active and ready" else "Currently disabled",
                                 color = PrimaryText, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold)
                         }
-                        Surface(color = if (settings.overlayEnabled) Color(0xFF123B2B) else Color(0xFF3A2418), shape = RoundedCornerShape(14.dp)) {
+                        Surface(color = if (settings.overlayEnabled) Color(0xFFDCF7E8) else AccentSurface, shape = RoundedCornerShape(14.dp)) {
                             Text(if (settings.overlayEnabled) "ON" else "OFF", Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
-                                color = if (settings.overlayEnabled) Color(0xFF80E6B1) else Color(0xFFFFB27A), fontWeight = FontWeight.Black)
+                                color = if (settings.overlayEnabled) Color(0xFF167447) else MaterialTheme.colorScheme.secondary, fontWeight = FontWeight.Black)
                         }
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -397,16 +406,16 @@ private fun DashboardScreen(
                     }
                     Button(onClick = onOpenPermissions, modifier = Modifier.fillMaxWidth().height(54.dp),
                         shape = RoundedCornerShape(15.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFF6A00), contentColor = Color.White)) {
+                        colors = ButtonDefaults.buttonColors(containerColor = Indigo, contentColor = Color.White)) {
                         Text("OPEN ACCESSIBILITY SETTINGS", fontWeight = FontWeight.ExtraBold)
                     }
                     Text("Allow GestureX in Android Accessibility settings to activate system-wide shortcuts.",
                         color = Muted, style = MaterialTheme.typography.bodySmall)
                 }
             }
-            Text("QUICK SETUP", color = Color(0xFFFFA15A), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.ExtraBold)
+            Text("QUICK SETUP", color = SecondaryText, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.ExtraBold)
             ActionRow("Gesture actions", "Set what each tap, hold or swipe does", "✦", onMappings)
-            Text("PERSONALIZE", color = Color(0xFFFFA15A), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.ExtraBold)
+            Text("PERSONALIZE", color = SecondaryText, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.ExtraBold)
             Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = CardSurface)) {
                 Column(Modifier.fillMaxWidth().padding(15.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("Appearance", color = PrimaryText, fontWeight = FontWeight.Bold)
@@ -458,7 +467,7 @@ private fun DashboardScreen(
                 }
             }
             ActionRow("Earn Premium", "Watch Rewarded Ads for 7-day or 30-day Premium", "✦", onPremium)
-            Text("MORE", color = Color(0xFFFFA15A), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.ExtraBold)
+            Text("MORE", color = SecondaryText, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.ExtraBold)
             ActionRow("App updates", "Check for the latest GestureX version", "↻", onUpdates)
             ActionRow("Device diagnostics", "Review your current settings", "ⓘ", onDiagnostics)
             SettingRow("Ad privacy choices", if (UnityAdsController.personalizedAdsAllowed(context)) "Personalized ads allowed • Tap to change" else "Contextual ads only • Tap to change", "◉", onAdPrivacy)
@@ -523,7 +532,7 @@ private fun ActionRow(title: String, subtitle: String, icon: String, onClick: ()
     Card(Modifier.fillMaxWidth().clickable(onClick = onClick), shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(containerColor = CardSurface, contentColor = PrimaryText)) {
         Row(Modifier.padding(17.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            Surface(color = Color(0xFF123346), shape = RoundedCornerShape(14.dp)) { Text(icon, Modifier.padding(12.dp), color = Indigo) }
+            Surface(color = AccentSurface, shape = RoundedCornerShape(14.dp)) { Text(icon, Modifier.padding(12.dp), color = Indigo) }
             Column(Modifier.weight(1f)) {
                 Text(title, color = PrimaryText, fontWeight = FontWeight.Bold)
                 Text(subtitle, color = Muted, style = MaterialTheme.typography.bodySmall)
@@ -603,7 +612,7 @@ private fun MappingCard(title: String, key: String, selected: String, hint: Stri
     Card(
         Modifier.fillMaxWidth().heightIn(min = 88.dp).clickable { if (isUnlocked) expanded = true else onRequestUnlock(key) },
         shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = Color(0xFF191D27), contentColor = PrimaryText)
+        colors = CardDefaults.cardColors(containerColor = CardSurface, contentColor = PrimaryText)
     ) {
         Row(
             Modifier.fillMaxWidth().padding(16.dp),
