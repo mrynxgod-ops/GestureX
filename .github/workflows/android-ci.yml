@@ -13,6 +13,11 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      GESTUREX_KEYSTORE_BASE64: ${{ secrets.GESTUREX_KEYSTORE_BASE64 }}
+      GESTUREX_KEYSTORE_PASSWORD: ${{ secrets.GESTUREX_KEYSTORE_PASSWORD }}
+      GESTUREX_KEY_ALIAS: ${{ secrets.GESTUREX_KEY_ALIAS }}
+      GESTUREX_KEY_PASSWORD: ${{ secrets.GESTUREX_KEY_PASSWORD }}
     steps:
       - uses: actions/checkout@v4
       - name: Set up JDK 17
@@ -29,19 +34,14 @@ jobs:
           java -version
           gradle --version
       - name: Prepare release signing key
-        if: ${{ secrets.GESTUREX_KEYSTORE_BASE64 != '' }}
+        if: env.GESTUREX_KEYSTORE_BASE64 != ''
         shell: bash
         env:
-          KEYSTORE_BASE64: ${{ secrets.GESTUREX_KEYSTORE_BASE64 }}
         run: |
-          echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/gesturex-release.jks"
+          echo "$GESTUREX_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/gesturex-release.jks"
           echo "GESTUREX_KEYSTORE_FILE=$RUNNER_TEMP/gesturex-release.jks" >> "$GITHUB_ENV"
       - name: Build, test and lint
         shell: bash
-        env:
-          GESTUREX_KEYSTORE_PASSWORD: ${{ secrets.GESTUREX_KEYSTORE_PASSWORD }}
-          GESTUREX_KEY_ALIAS: ${{ secrets.GESTUREX_KEY_ALIAS }}
-          GESTUREX_KEY_PASSWORD: ${{ secrets.GESTUREX_KEY_PASSWORD }}
         run: |
           set +e
           gradle --no-daemon --console=plain assembleDebug assembleRealAds testDebugUnitTest lintDebug --stacktrace 2>&1 | tee build.log
@@ -74,7 +74,7 @@ jobs:
           path: app/build/outputs/apk/realAds/*.apk
           if-no-files-found: error
       - name: Upload signed release APK
-        if: success() && secrets.GESTUREX_KEYSTORE_BASE64 != '' && secrets.GESTUREX_KEYSTORE_PASSWORD != '' && secrets.GESTUREX_KEY_ALIAS != '' && secrets.GESTUREX_KEY_PASSWORD != ''
+        if: success() && env.GESTUREX_KEYSTORE_BASE64 != '' && env.GESTUREX_KEYSTORE_PASSWORD != '' && env.GESTUREX_KEY_ALIAS != '' && env.GESTUREX_KEY_PASSWORD != ''
         uses: actions/upload-artifact@v4
         with:
           name: GestureX-release-apk
