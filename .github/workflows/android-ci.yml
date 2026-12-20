@@ -16,7 +16,6 @@ jobs:
     env:
       GESTUREX_KEYSTORE_BASE64: ${{ secrets.GESTUREX_KEYSTORE_BASE64 }}
       GESTUREX_KEYSTORE_PASSWORD: ${{ secrets.GESTUREX_KEYSTORE_PASSWORD }}
-      GESTUREX_KEY_ALIAS: ${{ secrets.GESTUREX_KEY_ALIAS }}
       GESTUREX_KEY_PASSWORD: ${{ secrets.GESTUREX_KEY_PASSWORD }}
     steps:
       - uses: actions/checkout@v4
@@ -45,7 +44,7 @@ jobs:
           set +e
           gradle --no-daemon --console=plain assembleDebug assembleRealAds testDebugUnitTest lintDebug --stacktrace 2>&1 | tee build.log
           result=${PIPESTATUS[0]}
-          if [ "$result" -eq 0 ] && [ -n "$GESTUREX_KEYSTORE_FILE" ] && [ -n "$GESTUREX_KEYSTORE_PASSWORD" ] && [ -n "$GESTUREX_KEY_ALIAS" ] && [ -n "$GESTUREX_KEY_PASSWORD" ]; then
+          if [ "$result" -eq 0 ] && [ -n "$GESTUREX_KEYSTORE_FILE" ] && [ -n "$GESTUREX_KEYSTORE_PASSWORD" ] && [ -n "$GESTUREX_KEY_PASSWORD" ]; then
             gradle --no-daemon --console=plain assembleRelease --stacktrace 2>&1 | tee -a build.log
             result=${PIPESTATUS[0]}
           fi
@@ -73,7 +72,7 @@ jobs:
           path: app/build/outputs/apk/realAds/*.apk
           if-no-files-found: error
       - name: Upload signed release APK
-        if: success() && env.GESTUREX_KEYSTORE_BASE64 != '' && env.GESTUREX_KEYSTORE_PASSWORD != '' && env.GESTUREX_KEY_ALIAS != '' && env.GESTUREX_KEY_PASSWORD != ''
+        if: success() && env.GESTUREX_KEYSTORE_BASE64 != '' && env.GESTUREX_KEYSTORE_PASSWORD != '' && env.GESTUREX_KEY_PASSWORD != ''
         uses: actions/upload-artifact@v4
         with:
           name: GestureX-release-apk
