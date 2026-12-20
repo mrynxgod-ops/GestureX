@@ -86,10 +86,6 @@ object UnityAdsController {
     }
 
     fun loadBanner(context: Context, onLoaded: (View?) -> Unit) {
-        if (PremiumExpiryNotifier.isPremiumActive(context)) {
-            onLoaded(null)
-            return
-        }
         if (!isReady()) {
             onLoaded(null)
             return
@@ -217,6 +213,8 @@ object UnityAdsController {
     }
 
     fun showRewarded(context: Context, onRewarded: () -> Unit, onUnavailable: () -> Unit) {
+        // Premium suppresses every full-screen/rewarded placement; the banner remains visible.
+        if (PremiumExpiryNotifier.isPremiumActive(context)) return
         val activity = context as? Activity
         val ad = rewardedAd
         if (activity == null || ad == null || !isReady()) {
