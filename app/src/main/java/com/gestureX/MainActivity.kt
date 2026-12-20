@@ -500,7 +500,7 @@ private fun UnityBannerAd() {
     var bannerLoaded by remember { mutableStateOf(false) }
     LaunchedEffect(container) {
         while (!UnityAdsController.isReady()) delay(500)
-        while (!bannerLoaded && !PremiumExpiryNotifier.isPremiumActive(context)) {
+        while (!bannerLoaded) {
             UnityAdsController.loadBanner(context) { adView ->
                 if (adView != null) {
                     container.post {
@@ -523,7 +523,7 @@ private fun UnityBannerAd() {
     }
     AndroidView(
         factory = { container },
-        modifier = Modifier.fillMaxWidth().height(if (PremiumExpiryNotifier.isPremiumActive(context)) 0.dp else 50.dp)
+        modifier = Modifier.fillMaxWidth().height(50.dp)
     )
 }
 
