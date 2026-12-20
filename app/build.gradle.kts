@@ -13,7 +13,7 @@ android {
         create("release") {
             storeFile = file(System.getenv("GESTUREX_KEYSTORE_FILE") ?: "release-keystore.jks")
             storePassword = System.getenv("GESTUREX_KEYSTORE_PASSWORD")
-            keyAlias = System.getenv("GESTUREX_KEY_ALIAS")
+            keyAlias = "gesturex_release"
             keyPassword = System.getenv("GESTUREX_KEY_PASSWORD")
         }
     }
