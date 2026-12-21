@@ -72,22 +72,29 @@ class GestureXAccessibilityService : AccessibilityService() {
         val targetHeight = base.height().coerceAtLeast((24 * density).toInt())
         val belowLeft = base.left.coerceIn(0, (screenWidth - targetWidth).coerceAtLeast(0))
         val belowTop = base.bottom + gap
+        // A punch-hole aligned with the horizontal screen centre must use a zone
+        // directly below it. Treating equality as "right half" incorrectly placed
+        // the target to the left, which made centred-camera phones appear unsupported.
+        val centerTolerance = max((24 * density).toInt(), (screenWidth * 0.10f).toInt())
+        val centeredCutout = abs(base.centerX() - screenWidth / 2) <= centerTolerance
+        val wideNotch = base.width() > base.height() * 1.5f
+        val sideDoesNotFit = if (base.centerX() < screenWidth / 2) {
+            base.right + gap + targetWidth > screenWidth
+        } else {
+            base.left - gap - targetWidth < 0
+        }
+        val autoBelow = position == "auto" && (wideNotch || centeredCutout || sideDoesNotFit)
         val targetLeft = when (position) {
-            "right" -> (base.right + gap).coerceAtMost(screenWidth - targetWidth)
+            "right" -> (base.right + gap).coerceAtMost((screenWidth - targetWidth).coerceAtLeast(0))
             "left" -> (base.left - gap - targetWidth).coerceAtLeast(0)
             "center" -> belowLeft
-            else -> {
-                when {
-                    base.width() > base.height() * 1.5f -> belowLeft
-                    base.centerX() < screenWidth / 2 && base.right + gap + targetWidth <= screenWidth -> base.right + gap
-                    base.centerX() >= screenWidth / 2 && base.left - gap - targetWidth >= 0 -> base.left - gap - targetWidth
-                    else -> belowLeft
-                }
+            else -> if (autoBelow) belowLeft else if (base.centerX() < screenWidth / 2) {
+                base.right + gap
+            } else {
+                base.left - gap - targetWidth
             }
         }
-        val targetTop = if (position == "center" || (position == "auto" && (base.width() > base.height() * 1.5f ||
-            (base.centerX() < screenWidth / 2 && base.right + gap + targetWidth > screenWidth) ||
-            (base.centerX() >= screenWidth / 2 && base.left - gap - targetWidth < 0)))) belowTop else base.top
+        val targetTop = if (position == "center" || autoBelow) belowTop else base.top
         val target = Rect(targetLeft.coerceIn(0, (screenWidth - targetWidth).coerceAtLeast(0)), targetTop,
             targetLeft.coerceIn(0, (screenWidth - targetWidth).coerceAtLeast(0)) + targetWidth, targetTop + targetHeight)
         addCameraGestureOverlay(target, target.width() == target.height(), 0, 0, screenWidth, density)
